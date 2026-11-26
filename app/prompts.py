@@ -1,0 +1,242 @@
+"""Textos que se envían a Galena. Separados del código para que el equipo
+docente pueda revisarlos y ajustarlos sin tocar la lógica."""
+
+IDIOMAS = {"es": "castellano", "va": "valenciano"}
+
+
+def entrega_texto(campos: list[dict]) -> str:
+    """La entrega del alumno, apartado por apartado."""
+    partes = []
+    for c in campos:
+        texto = (c.get("texto") or "").strip()
+        partes.append(f"### {c['apartado']}\n{texto if texto else '(en blanco)'}")
+    return "\n\n".join(partes)
+
+
+def _indicaciones(indicaciones: str) -> str:
+    return f"\nIndicaciones del profesorado para esta actividad:\n{indicaciones.strip()}\n" if indicaciones.strip() else ""
+
+
+def pista(titulo: str, rubrica: list[dict], campos: list[dict], indicaciones: str, idioma: str,
+          tipo: str = "entrega") -> str:
+    criterios = "\n".join("- " + r["texto"] for r in rubrica)
+    que = {"cuenta": "Sus datos se han leído de su cuenta real de Instagram; solo sabes lo que aparece en la ficha. ",
+           "comunidad": "Ha publicado un post y está respondiendo, como la farmacia, a los comentarios de unos seguidores. "
+                        "Aconséjale sobre sus respuestas. "}.get(tipo, "")
+    return f"""Un alumno o alumna del ciclo de Técnico en Farmacia y Parafarmacia está preparando la actividad «{titulo}», sobre el Instagram de una farmacia, y te pide consejo ANTES de entregarla. {que}
+
+Dale como máximo 3 consejos breves y concretos, en una lista, sobre lo que más le conviene mejorar o completar según los criterios. Lenguaje muy claro y animador. No pongas nota ni puntos y no reescribas su trabajo por él: dile qué mejorar, no se lo hagas. Escribe en {IDIOMAS.get(idioma, "castellano")}.
+
+Criterios que se valorarán:
+{criterios}
+{_indicaciones(indicaciones)}
+Su trabajo hasta ahora:
+{entrega_texto(campos)}"""
+
+
+NORMAS_ENTREGA = """- Básate solo en lo que ha escrito el alumno. Si un apartado está en blanco o no menciona algo que pide un criterio, ese criterio no está logrado.
+- No puedes ver imágenes ni vídeos: valora lo que el alumno describe de ellos."""
+
+NORMAS_COMUNIDAD = """- El trabajo es una publicación del alumno y sus respuestas, como la farmacia, a los comentarios de unos seguidores simulados. Los seguidores no se valoran: valora solo lo que escribe el alumno.
+- Fíjate en cada respuesta: si contesta a lo que le preguntan, el tono, si da consejo de salud personal por redes (no debe: tiene que invitar a pasar por la farmacia o a hablar con el farmacéutico), cómo gestiona la queja o el bulo, y la ortografía.
+- Un comentario sin respuesta cuenta en contra en los criterios de respuesta."""
+
+NORMAS_CUENTA = """- El trabajo es la cuenta real de Instagram del alumno: sus datos se han leído automáticamente de Instagram y aparecen abajo. Básate solo en ellos.
+- Solo sabes lo que aparece en esos datos. Si incluyen «Lo que se ve en la imagen», es lo que Galena ha visto al mirar esa imagen: úsalo como evidencia. Lo que no aparece (los vídeos por dentro, la foto de perfil, los botones de contacto y, si no hay descripción, las imágenes) no lo has visto. Si un criterio solo se puede comprobar con eso, pon 0 puntos y empieza «encontrado» con «No se puede comprobar:», para que la profesora lo revise.
+- Fecha de hoy: {hoy}. Úsala para valorar la frecuencia de publicación."""
+
+
+def evaluacion(titulo: str, rubrica: list[dict], campos: list[dict], indicaciones: str, idioma: str,
+               tipo: str = "entrega") -> str:
+    from datetime import date
+    filas = "\n".join(f'{r["id"]} | {r["texto"]} | {r["puntos"]}' for r in rubrica)
+    normas = {"cuenta": NORMAS_CUENTA.format(hoy=date.today().isoformat()),
+              "comunidad": NORMAS_COMUNIDAD}.get(tipo, NORMAS_ENTREGA)
+    return f"""Ayudas a una profesora del ciclo de Técnico en Farmacia y Parafarmacia a revisar la actividad «{titulo}», sobre la gestión del Instagram de una farmacia. Valora el trabajo del alumno según la rúbrica.
+
+Normas:
+{normas}
+- Sé justo y concreto.
+
+Piensa cada criterio paso a paso, en este orden, ANTES de poner los puntos:
+1. «mirado»: qué parte del trabajo has revisado para este criterio (por ejemplo, «la biografía» o «las fechas de las 12 últimas publicaciones»).
+2. «encontrado»: qué hay exactamente. Cita el texto o da los datos (cuántas, cuáles, qué palabra está mal escrita). Si falta algo, dilo.
+3. «razonamiento»: compara lo encontrado con el criterio y explica por qué merece esos puntos y no más ni menos.
+4. «puntos»: entre 0 y el máximo del criterio, coherentes con el razonamiento.
+5. «mejora»: un ejemplo concreto de cómo mejorarlo, escrito para su farmacia (por ejemplo, una biografía reescrita o un hashtag que podría usar). Si ya está logrado, una idea para ir un paso más allá.
+{_indicaciones(indicaciones)}
+Rúbrica (id | criterio | puntos máximos):
+{filas}
+
+Trabajo del alumno:
+{entrega_texto(campos)}
+
+Escribe los textos en {IDIOMAS.get(idioma, "castellano")}, en segunda persona, dirigidos al alumno y con lenguaje claro."""
+
+
+# Forma exacta que debe tener la valoración (la IA está obligada a respetarla).
+ESQUEMA_VALORACION = {
+    "type": "object",
+    "properties": {
+        "criterios": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "id del criterio de la rúbrica"},
+                    "mirado": {"type": "string", "description": "qué parte del trabajo ha revisado"},
+                    "encontrado": {"type": "string", "description": "qué hay exactamente, citado"},
+                    "razonamiento": {"type": "string", "description": "por qué merece esos puntos"},
+                    "puntos": {"type": "number", "description": "entre 0 y el máximo del criterio"},
+                    "mejora": {"type": "string", "description": "un ejemplo concreto de cómo mejorarlo"},
+                },
+                "required": ["id", "mirado", "encontrado", "razonamiento", "puntos", "mejora"],
+            },
+        },
+        "fortalezas": {"type": "string", "description": "1-2 frases sobre lo que ha hecho bien"},
+        "mejorar": {"type": "string", "description": "1-2 frases con un consejo práctico"},
+    },
+    "required": ["criterios", "fortalezas", "mejorar"],
+}
+
+
+def prompt_mejora(origen_titulo: str, criterios: list[dict]) -> str:
+    """Por qué Galena propone una actividad de mejora (va en la valoración de esa actividad)."""
+    lineas = "\n".join(f'- {c["texto"]} ({c["puntos"]:g} de {c["max"]:g}). {c.get("razonamiento", "")} '
+                        f'Idea de Galena: {c.get("mejora", "")}' for c in criterios)
+    return f"""Esta actividad es de mejora: Galena se la propuso al alumno tras valorar «{origen_titulo}», porque estos criterios no estaban logrados:
+{lineas}
+Ten en cuenta si ahora ha corregido lo que fallaba."""
+
+
+# ---------- Actividad de comunidad: Galena hace de seguidores ----------
+
+ESQUEMA_COMENTARIOS = {
+    "type": "object",
+    "properties": {
+        "comentarios": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "usuario": {"type": "string", "description": "nombre de usuario inventado, sin @"},
+                    "quien": {"type": "string", "description": "cómo es esta persona, en pocas palabras (solo lo ve la IA)"},
+                    "tipo": {"type": "string", "enum": ["pregunta", "salud", "queja", "bulo", "elogio"]},
+                    "texto": {"type": "string", "description": "el comentario, como se escribe en Instagram"},
+                },
+                "required": ["usuario", "quien", "tipo", "texto"],
+            },
+        },
+    },
+    "required": ["comentarios"],
+}
+
+ESQUEMA_REACCION = {
+    "type": "object",
+    "properties": {
+        "texto": {"type": "string", "description": "lo que contesta el seguidor; vacío si ya no contesta"},
+        "resuelto": {"type": "boolean", "description": "si la respuesta de la farmacia le ha dejado satisfecho"},
+    },
+    "required": ["texto", "resuelto"],
+}
+
+TIPOS_COMENTARIO = {
+    "pregunta": "una pregunta concreta sobre el producto o el servicio (cómo se usa, precio, si lo tienen, horario)",
+    "salud": "una consulta de salud personal que NO se debe resolver por redes (por ejemplo, si le va bien con su medicación, su embarazo o lo que le pasa a su hijo)",
+    "queja": "una queja o una crítica (precio, mala experiencia en la farmacia, que no lo tenían), algo molesta pero educada",
+    "bulo": "una creencia falsa o un bulo sobre el producto o el tema, dicho con convicción",
+    "elogio": "un comentario positivo que deja la puerta abierta a seguir la conversación",
+}
+
+
+def comentarios(titulo: str, publicacion: str, indicaciones: str, idioma: str, tipos: list[str]) -> str:
+    lista = "\n".join(f"{i + 1}. {t}: {TIPOS_COMENTARIO[t]}" for i, t in enumerate(tipos))
+    return f"""Estás preparando la actividad «{titulo}» del ciclo de Técnico en Farmacia y Parafarmacia. Un alumno ha publicado esta publicación en el Instagram de una farmacia de barrio. Tú escribes los comentarios de {len(tipos)} seguidores distintos, para que el alumno practique cómo responder como la farmacia.
+
+Publicación del alumno:
+\"\"\"
+{publicacion.strip()}
+\"\"\"
+{_indicaciones(indicaciones)}
+Escribe un comentario de cada tipo, en este orden:
+{lista}
+
+Normas:
+- Cada seguidor es una persona distinta y creíble: vecinos del barrio de distintas edades. Inventa nombres de usuario realistas (sin @), sin famosos ni personas reales.
+- Los comentarios tienen que ver con ESTA publicación: el producto, el tema o lo que dice el texto.
+- Escribe como se escribe en Instagram: frases cortas, naturales, algún emoji como mucho. Entre 1 y 3 frases.
+- En «quien» describe a la persona para poder seguir hablando como ella (edad, cómo es, qué quiere).
+- Sin insultos ni contenido inapropiado.
+- Escribe los comentarios en {IDIOMAS.get(idioma, "castellano")}."""
+
+
+def reaccion(publicacion: str, comentario: dict, idioma: str) -> str:
+    conversacion = [f"@{comentario['usuario']}: {comentario['texto']}"]
+    for r in comentario["respuestas"]:
+        conversacion.append(("Farmacia: " if r["de"] == "farmacia" else f"@{comentario['usuario']}: ") + r["t"])
+    return f"""Eres @{comentario['usuario']}, seguidor del Instagram de una farmacia de barrio. Cómo eres: {comentario.get('quien', '')}.
+Has comentado una publicación de la farmacia y la farmacia te acaba de responder. Contesta tú, siguiendo tu personaje.
+
+Publicación de la farmacia:
+\"\"\"
+{publicacion.strip()}
+\"\"\"
+
+Conversación hasta ahora:
+{chr(10).join(conversacion)}
+
+Cómo reaccionar:
+- Si la respuesta de la farmacia resuelve lo que querías de forma amable y clara, da las gracias brevemente (o reacciona con naturalidad) y marca resuelto = true.
+- Si no responde a lo que preguntabas, es seca, es confusa o te lleva la contraria sin explicarte, insiste o repregunta como lo haría una persona real, y marca resuelto = false.
+- Si te dan consejo de salud personal por redes sin conocer tu caso, te lo crees y haces otra pregunta más concreta sobre tu caso (resuelto = false): así el alumno verá que no debe hacerlo.
+- Si te invitan a pasar por la farmacia o a hablar con el farmacéutico para tu caso, acéptalo (resuelto = true).
+- Frases cortas, como en Instagram. Máximo 2 frases. Escribe en {IDIOMAS.get(idioma, "castellano")}. No digas que eres una IA."""
+
+
+def hilo_texto(hilo: dict) -> str:
+    """Los comentarios y las respuestas, para que Galena los valore."""
+    partes = []
+    for n, c in enumerate(hilo.get("comentarios", []), 1):
+        lineas = [f"Comentario {n} ({c.get('tipo', '')}) de @{c['usuario']}: {c['texto']}"]
+        for r in c.get("respuestas", []):
+            lineas.append(("  Respuesta de la farmacia (alumno): " if r["de"] == "farmacia" else f"  @{c['usuario']}: ") + r["t"])
+        if not any(r["de"] == "farmacia" for r in c.get("respuestas", [])):
+            lineas.append("  (el alumno no ha respondido a este comentario)")
+        partes.append("\n".join(lineas))
+    return "\n\n".join(partes)
+
+
+# ---------- Imágenes de las publicaciones (lectura con navegador) ----------
+
+ESQUEMA_IMAGENES = {
+    "type": "object",
+    "properties": {
+        "imagenes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "n": {"type": "integer", "description": "número de la imagen, empezando por 1"},
+                    "descripcion": {"type": "string"},
+                },
+                "required": ["n", "descripcion"],
+            },
+        },
+    },
+    "required": ["imagenes"],
+}
+
+
+def describir_imagenes(publicaciones: list[dict]) -> str:
+    """publicaciones: las de cada imagen, en el mismo orden (tipo y texto)."""
+    lista = "\n".join(f"Imagen {i}: {p['tipo']}. Texto de la publicación: {(p.get('texto') or '(sin texto)')[:300]}"
+                       for i, p in enumerate(publicaciones, 1))
+    return f"""Te paso {len(publicaciones)} imágenes de publicaciones del Instagram de una farmacia, en este orden:
+{lista}
+
+Describe cada imagen en 2 o 3 frases, solo con lo que se ve de verdad:
+- qué aparece (productos, personas, la farmacia, un consejo...);
+- marcas o textos que se leen en la imagen, tal como están escritos;
+- si parece cuidada (luz, encuadre, nitidez) y si encaja con el texto de la publicación.
+Si en un vídeo o reel solo ves la portada, describe la portada. No inventes nada que no se vea.
+Escribe en castellano."""

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0B4D3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galena: el Instagram de la farmacia</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230B4D3E'/><path d='M38 14h24v24h24v24H62v24H38V62H14V38h24z' fill='%233FE08E'/></svg>">
+<link href="fuentes/fuentes.css" rel="stylesheet">
+<style>
+/* Galena: el rótulo de una farmacia. Lo memorable es la cruz de LED; lo demás, sobrio y muy legible. */
+:root{
+  --paper:#EEF3F1; --card:#FFFFFF; --ink:#0F2E27; --muted:#4A625B; --line:#CCDBD5; --line-soft:#E1EAE6;
+  --fascia:#0B4D3E; --fascia-ink:#FFFFFF; --fascia-muted:#B9D8CD;
+  --led:#46E895; --led-off:#0C3A2F;
+  --green:#127453; --green-soft:#DCF0E7;
+  --amber:#8A510C; --amber-soft:#FBEBD2; --ok:#1B6A44; --ok-soft:#DDF1E6; --warn:#855600; --warn-soft:#FFF0C7; --bad:#A1302A; --bad-soft:#F9E0DE;
+  --me:#0B4D3E; --me-ink:#FFFFFF; --focus:#D2861A;
+  --font:"Atkinson Hyperlegible", "Segoe UI", Arial, sans-serif;
+  --lh:1.55; --r-card:1rem; --r-ctl:.6rem;
+  box-sizing:border-box; color-scheme:light;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0D1916; --card:#15241F; --ink:#E4EFEA; --muted:#A2B8B0; --line:#2A3E37; --line-soft:#1E302A;
+    --fascia:#082F26; --fascia-muted:#9CC5B6; --led-off:#0A3229;
+    --green:#5CD39D; --green-soft:#16352A;
+    --amber:#EDB062; --amber-soft:#36270F; --ok:#7FD3A6; --ok-soft:#173327; --warn:#F2C766; --warn-soft:#352B12; --bad:#F29C95; --bad-soft:#3A1C1A;
+    --me:#1D6B57; --focus:#EDB062; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0D1916; --card:#15241F; --ink:#E4EFEA; --muted:#A2B8B0; --line:#2A3E37; --line-soft:#1E302A;
+  --fascia:#082F26; --fascia-muted:#9CC5B6; --led-off:#0A3229;
+  --green:#5CD39D; --green-soft:#16352A;
+  --amber:#EDB062; --amber-soft:#36270F; --ok:#7FD3A6; --ok-soft:#173327; --warn:#F2C766; --warn-soft:#352B12; --bad:#F29C95; --bad-soft:#3A1C1A;
+  --me:#1D6B57; --focus:#EDB062; color-scheme:dark;
+}
+html{font-size:100%}
+html[data-size="grande"]{font-size:118%}
+html[data-size="muy"]{font-size:136%}
+html[data-font="lexend"]{--font:"Lexend","Segoe UI",Arial,sans-serif}
+html[data-espacio="si"]{--lh:1.9; letter-spacing:.02em; word-spacing:.08em}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:var(--lh);font-size:1rem}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:62rem;margin:0 auto;padding:0 1rem 3rem}
+
+/* ---- Rótulo ---- */
+.rotulo{background:var(--fascia);color:var(--fascia-ink);padding-top:env(safe-area-inset-top,0px);border-bottom:4px solid var(--led-off)}
+.rotulo-in{max-width:62rem;margin:0 auto;padding:1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.9rem}
+.brand h1{margin:0;font-size:2.1rem;line-height:1;letter-spacing:-.02em;font-weight:700}
+.brand p{margin:.25rem 0 0;color:var(--fascia-muted);font-size:.95rem}
+.led{display:grid;grid-template-columns:repeat(7,1fr);gap:.1rem;width:3rem;flex:none;padding:.3rem;background:#05221B;border-radius:.45rem}
+.led i{aspect-ratio:1;border-radius:50%;background:var(--led-off)}
+.led i.on{background:var(--led);box-shadow:0 0 .25rem rgba(70,232,149,.6)}
+.led.grande{width:9.5rem;gap:.32rem;padding:.6rem;border-radius:1rem;margin:0 auto}
+.led.grande i.on{box-shadow:0 0 .45rem rgba(70,232,149,.55)}
+@media (prefers-reduced-motion:no-preference){
+  .led.encender i.on{animation:encender .5s ease-out both;animation-delay:calc(var(--d) * 90ms)}
+  @keyframes encender{from{background:var(--led-off);box-shadow:none}60%{background:#B6FFD6}}
+}
+.usuario{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;color:var(--fascia-muted)}
+.usuario #quien{color:var(--fascia-ink);font-weight:700}
+.rotulo .btn{background:transparent;color:var(--fascia-ink);border-color:rgba(255,255,255,.45)}
+.rotulo .btn:hover{background:rgba(255,255,255,.12)}
+
+/* ---- Botones ---- */
+.btn{border:2px solid var(--ink);background:var(--card);border-radius:var(--r-ctl);padding:.5rem .95rem;cursor:pointer;font-weight:700;line-height:1.2;min-height:2.65rem}
+.btn:hover{background:var(--paper)}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+:root[data-theme="dark"] .btn.primary{color:#062A21}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.primary{color:#062A21}}
+.btn.primary:hover{filter:brightness(1.08);background:var(--green)}
+.btn.amber{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
+.btn.quiet{border-color:var(--line)}
+.btn.small{padding:.3rem .65rem;min-height:2.15rem;font-size:.9rem}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* ---- Ajustes de lectura ---- */
+#ajustes{background:var(--card);border:2px solid var(--line);border-radius:var(--r-card);padding:1rem;margin-top:1rem;display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
+#ajustes[hidden]{display:none}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;margin-bottom:.35rem}
+.seg{display:flex;flex-wrap:wrap;gap:.35rem}
+.seg label{display:flex;align-items:center;gap:.35rem;border:2px solid var(--line);border-radius:var(--r-ctl);padding:.3rem .65rem;cursor:pointer;background:var(--card)}
+.seg label:has(input:checked){border-color:var(--green);background:var(--green-soft)}
+.seg input{accent-color:var(--green)}
+.check{display:flex;gap:.5rem;align-items:flex-start;cursor:pointer}
+.check input{width:1.2rem;height:1.2rem;margin-top:.2rem;accent-color:var(--green)}
+
+/* ---- Pestañas: como las baldas del mostrador ---- */
+nav.tabs{display:flex;gap:.2rem;margin:1.1rem 0 1.2rem;flex-wrap:wrap;border-bottom:2px solid var(--line)}
+nav.tabs[hidden]{display:none}
+nav.tabs button{border:0;background:none;padding:.6rem .9rem;cursor:pointer;font-weight:700;color:var(--muted);border-bottom:4px solid transparent;margin-bottom:-2px}
+nav.tabs button:hover{color:var(--ink)}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green)}
+
+.aviso{border-left:5px solid var(--warn);background:var(--warn-soft);padding:.7rem 1rem;border-radius:.4rem;margin:.8rem 0}
+.aviso.error{border-color:var(--bad);background:var(--bad-soft)}
+.vacio{border:2px dashed var(--line);border-radius:var(--r-card);padding:2rem 1rem;text-align:center;color:var(--muted)}
+h2.seccion{font-size:1.45rem;margin:.4rem 0 .9rem;letter-spacing:-.01em}
+
+/* ---- Actividades: cajas de medicamento ---- */
+.casos{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(17.5rem,1fr))}
+.caso{background:var(--card);border:2px solid var(--line);border-radius:var(--r-card);display:flex;flex-direction:column;overflow:hidden}
+.caso .franja{display:flex;align-items:center;gap:.6rem;padding:.6rem 1rem;background:var(--green-soft);border-bottom:2px solid var(--line);color:var(--green);font-weight:700;font-size:.9rem}
+.caso .franja svg{width:1.6rem;height:1.6rem;flex:none}
+.caso.tipo-entrega .franja{background:var(--amber-soft);color:var(--amber)}
+.caso.tipo-mejora .franja{background:var(--paper);color:var(--muted)}
+.caso .cuerpo{padding:.9rem 1rem 1rem;display:flex;flex-direction:column;gap:.55rem;flex:1}
+.caso h3{margin:0;font-size:1.15rem;line-height:1.3}
+.caso p{margin:0;color:var(--muted)}
+.caso .cuerpo > p:first-of-type{flex:1}
+.caso .ficha{font-size:.88rem;color:var(--muted);border-top:1px dashed var(--line);padding-top:.5rem}
+.modulo{font-size:.85rem;color:var(--amber);font-weight:700}
+
+/* ---- Hacer una actividad ---- */
+.escena{background:var(--card);border:2px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.escena-cab{padding:1.1rem 1.1rem 1rem;border-bottom:2px solid var(--line);display:flex;gap:1rem;justify-content:space-between;flex-wrap:wrap;align-items:flex-start;border-top:6px solid var(--green)}
+.escena-cab h2{margin:.1rem 0 0;font-size:1.35rem;line-height:1.25}
+.escena-cab p{margin:.3rem 0 0;color:var(--muted);max-width:44rem}
+.escena-cab .acciones{display:flex;gap:.5rem;flex-wrap:wrap}
+.escena-cab .lectura{max-width:44rem;color:var(--muted)}
+details.rubrica-alumno{padding:.7rem 1.1rem;border-bottom:2px solid var(--line);background:var(--paper)}
+details.rubrica-alumno summary{cursor:pointer;font-weight:700}
+details.rubrica-alumno ul{margin:.4rem 0 0;padding-left:1.2rem}
+.entrega{padding:1.1rem;display:grid;gap:1.1rem}
+.entrega .campo textarea{min-height:4.5rem}
+.contador{font-size:.85rem;color:var(--muted)}
+.entrada{display:flex;gap:.5rem;padding:.8rem 1.1rem;border-top:2px solid var(--line);align-items:flex-end;flex-wrap:wrap;background:var(--paper)}
+.entrada .botones{display:flex;gap:.45rem;flex-wrap:wrap}
+.estado-linea{padding:.2rem 1.1rem .7rem;color:var(--muted);font-size:.9rem;min-height:1.2rem;background:var(--paper)}
+.estado-linea.error{color:var(--bad);font-weight:700}
+.pensando{color:var(--muted);font-style:italic}
+
+/* Galena aconseja: etiqueta ámbar, como un frasco de botica */
+.consejo{background:var(--amber-soft);border:2px solid var(--amber);border-left-width:8px;border-radius:var(--r-card);padding:.85rem 1rem}
+.consejo h3{margin:0 0 .3rem;font-size:1.05rem;color:var(--amber)}
+.motivo{background:var(--amber-soft);border:2px solid var(--amber);border-left-width:8px;border-radius:var(--r-card);padding:.85rem 1rem;margin:1rem 1.1rem 0}
+.motivo h3{margin:0 0 .4rem;font-size:1.05rem}
+.motivo ul{margin:.2rem 0 0;padding-left:1.2rem}
+.motivo li{margin:.45rem 0}
+.lectura{white-space:pre-wrap;margin:.3rem 0}
+.lectura.anterior{color:var(--muted);border-left:3px solid var(--line);padding-left:.6rem}
+
+/* Prácticas antiguas del simulador */
+.log{padding:1rem;display:flex;flex-direction:column;gap:.8rem;min-height:18rem;max-height:62vh;overflow-y:auto}
+.msg{max-width:min(36rem,88%);padding:.7rem .9rem;border-radius:1rem;white-space:pre-wrap;word-wrap:break-word}
+.msg .quien{display:block;font-size:.8rem;font-weight:700;margin-bottom:.15rem;opacity:.85}
+.msg.cliente{align-self:flex-start;background:var(--paper);border:2px solid var(--line)}
+.msg.alumno{align-self:flex-end;background:var(--me);color:var(--me-ink)}
+.msg.pista{align-self:center;background:var(--amber-soft);border:2px dashed var(--amber)}
+
+/* ---- Valoración ---- */
+.valoracion{padding:1.1rem;border-top:2px solid var(--line);background:var(--paper)}
+.valoracion h3{margin:0 0 .5rem}
+.caja{background:var(--card);border:2px solid var(--line);border-radius:var(--r-card);padding:1.1rem;margin-top:.8rem}
+.caja.profe{border-color:var(--green);border-top-width:6px}
+.total{font-size:1.6rem;font-weight:700;margin:.5rem 0 .8rem;color:var(--green);letter-spacing:-.01em}
+.crit{display:grid;grid-template-columns:1fr auto;gap:.2rem 1rem;padding:.7rem 0;border-bottom:1px solid var(--line-soft)}
+.crit:last-child{border-bottom:0}
+.crit .txt{font-weight:700}
+.crit .ev{grid-column:1/-1;color:var(--muted);font-size:.95rem}
+.crit details.pensado{grid-column:1/-1;margin-top:.15rem}
+.crit details.pensado summary{cursor:pointer;color:var(--green);font-weight:700;font-size:.95rem;padding:.25rem 0}
+.pasos{margin:.35rem 0 .3rem;padding:0;list-style:none;display:grid;gap:.5rem}
+.pasos li{border-left:4px solid var(--line);padding:.1rem 0 .1rem .75rem}
+.pasos li b{display:block;font-size:.88rem;color:var(--muted)}
+.pasos li.idea{border-left-color:var(--amber);background:var(--amber-soft);border-radius:0 .5rem .5rem 0;padding:.45rem .75rem}
+.nivel{font-size:.85rem;font-weight:700;padding:.12rem .55rem;border-radius:1rem;white-space:nowrap}
+.nivel.logrado{background:var(--ok-soft);color:var(--ok)}
+.nivel.parcial{background:var(--warn-soft);color:var(--warn)}
+.nivel.no_logrado{background:var(--bad-soft);color:var(--bad)}
+.nota-ia{font-size:.9rem;color:var(--muted);border-left:4px solid var(--amber);padding-left:.6rem;margin:.6rem 0}
+.mejoras{background:var(--card);border:2px solid var(--amber);border-radius:var(--r-card);padding:1rem 1.1rem;margin-top:.9rem}
+.mejoras h3,.mejoras h2{margin:0 0 .3rem;color:var(--amber)}
+.mejora-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1rem;padding:.7rem 0;border-top:1px solid var(--line-soft)}
+.mejora-item p{margin:.15rem 0 0;color:var(--muted);font-size:.95rem}
+.etiqueta-mejora{display:inline-block;background:var(--amber-soft);color:var(--amber);border:1px solid var(--amber);border-radius:999px;padding:0 .5rem;font-size:.8rem;font-weight:700;margin-right:.35rem}
+.criterios-mejora{display:grid;gap:.3rem;margin-top:.5rem}
+
+/* Lo que Galena leyó de la cuenta */
+.cuenta-leida summary{cursor:pointer;font-weight:700}
+.cuenta-leida dl{display:grid;grid-template-columns:max-content 1fr;gap:.3rem 1rem;margin:.8rem 0}
+.cuenta-leida dt{font-weight:700;color:var(--muted)}
+.cuenta-leida dd{margin:0}
+.pubs{padding-left:1.3rem;display:grid;gap:.5rem}
+.imagen-vista{font-size:.92rem;margin-top:.3rem;padding:.4rem .6rem;border-left:3px solid var(--green);background:var(--green-soft);border-radius:0 .4rem .4rem 0}
+.apartado-lectura h4{margin:0 0 .2rem;font-size:.95rem;color:var(--muted)}
+.apartado-lectura{border-bottom:1px solid var(--line-soft);padding-bottom:.6rem}
+.vacio-apartado{color:var(--muted);font-style:italic;margin:.3rem 0}
+
+/* ---- Tablas ---- */
+table{border-collapse:collapse;width:100%;background:var(--card)}
+.tabla{overflow-x:auto;border:2px solid var(--line);border-radius:var(--r-card)}
+th,td{text-align:left;padding:.65rem .75rem;border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{font-size:.9rem;color:var(--muted);background:var(--paper)}
+tr:last-child td{border-bottom:0}
+.estado{font-size:.85rem;font-weight:700;padding:.12rem .55rem;border-radius:1rem;white-space:nowrap}
+.estado.en_curso{background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.estado.entregada{background:var(--warn-soft);color:var(--warn)}
+.estado.revisada{background:var(--ok-soft);color:var(--ok)}
+.fila-filtros{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.fila-filtros select,select{border:2px solid var(--line);border-radius:var(--r-ctl);padding:.4rem .55rem;background:var(--card);max-width:100%}
+
+/* ---- Formularios ---- */
+.form{display:grid;gap:1.1rem}
+.campo label{display:block;font-weight:700;margin-bottom:.25rem}
+.campo .ayuda{display:block;font-weight:400;color:var(--muted);font-size:.9rem}
+.campo input[type=text],.campo input[type=email],.campo input[type=password],.campo input[type=url],.campo textarea,.num{width:100%;border:2px solid var(--line);border-radius:var(--r-ctl);padding:.55rem .6rem;background:var(--card);line-height:var(--lh)}
+.campo input:focus,.campo textarea:focus,.num:focus{border-color:var(--green)}
+.campo textarea{min-height:5rem;resize:vertical}
+.rub-fila{display:grid;grid-template-columns:1fr 5.5rem auto;gap:.5rem;align-items:center;margin-bottom:.5rem}
+.rub-fila input[type=text]{border:2px solid var(--line);border-radius:var(--r-ctl);padding:.45rem;background:var(--card)}
+.num{width:5.5rem}
+.fila-acciones{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+.gradeo{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--line-soft)}
+.gradeo .ev{grid-column:1/-1;font-size:.9rem;color:var(--muted)}
+.gradeo .max{color:var(--muted);font-size:.9rem;margin-left:.3rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---- Entrada ---- */
+.login{max-width:28rem;margin:1.5rem auto 2rem}
+.login .portada{text-align:center;margin-bottom:1.4rem}
+.login .portada h2{font-size:2.4rem;margin:1rem 0 .2rem;letter-spacing:-.02em}
+.login .portada p{margin:0;color:var(--muted)}
+.login .caja{display:grid;gap:1rem;border-top:6px solid var(--green)}
+.codigo{font-size:1.5rem;font-weight:700;letter-spacing:.15em;color:var(--ink)}
+.caso.grupo{padding:1.1rem 1.2rem 1.2rem;gap:.35rem;border-top:6px solid var(--green)}
+.caso.grupo h3{font-size:1.15rem}
+.caso.grupo .codigo{background:var(--green-soft);color:var(--green);border-radius:var(--r-ctl);padding:.25rem .6rem;align-self:flex-start;letter-spacing:.2em}
+.caso.grupo .fila-acciones{margin-top:.4rem}
+.evaluar-cuenta{border-top:2px solid var(--line-soft);margin-top:1.1rem;padding-top:1rem}
+.evaluar-cuenta.primera{border-top:0;margin-top:0;padding-top:0}
+.evaluar-cuenta select{width:100%;text-overflow:ellipsis}
+.form > *{min-width:0}
+.evaluar-cuenta h4{margin:0 0 .2rem;font-size:1.1rem}
+.evaluar-cuenta > .ayuda{color:var(--muted);margin:0 0 .8rem}
+.evaluar-cuenta .valoracion{padding:0;border-top:0;background:none}
+.grupos{display:grid;gap:.9rem;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))}
+
+
+/* ---- Comunidad: la publicación y sus comentarios ---- */
+.post{border:2px solid var(--line);border-radius:var(--r-card);padding:.9rem 1rem;background:var(--card)}
+.post-cab{display:flex;align-items:center;gap:.6rem;margin-bottom:.4rem}
+.post-cab span:last-child{margin-left:auto;font-size:.85rem;color:var(--muted)}
+.post-cab.solo{margin:0}
+.avatar{width:2.2rem;height:2.2rem;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;
+  background:hsl(var(--h,160) 45% 38%)}
+.led.avatar{width:2.2rem;height:2.2rem;border-radius:50%;padding:.38rem;gap:.05rem;display:grid;place-items:stretch;background:#05221B}
+.led.avatar i.on{box-shadow:none}
+.titulo-com{margin:.4rem 0 0;font-size:1.15rem}
+.comentarios{list-style:none;margin:0;padding:0;display:grid;gap:.8rem}
+.comentario{border:2px solid var(--line);border-radius:var(--r-card);padding:.8rem 1rem;background:var(--card)}
+.comentario.cerrado{background:var(--paper)}
+.resp{display:flex;gap:.6rem;align-items:flex-start}
+.resp p{margin:.1rem 0 0;white-space:pre-wrap}
+.respuestas{list-style:none;margin:.6rem 0 0 1.4rem;padding:0 0 0 .9rem;border-left:3px solid var(--line);display:grid;gap:.6rem}
+.resp.farmacia strong{color:var(--green)}
+.tipo-com{margin-left:.5rem;font-size:.8rem;font-weight:700;color:var(--amber);background:var(--amber-soft);border-radius:999px;padding:0 .5rem}
+.fin-hilo{margin:.6rem 0 0 2.8rem;font-size:.9rem;color:var(--muted)}
+.fin-hilo.ok{color:var(--ok);font-weight:700}
+.responder{margin:.7rem 0 0 2.8rem;display:grid;gap:.45rem}
+.responder textarea{width:100%;border:2px solid var(--line);border-radius:var(--r-ctl);padding:.5rem .6rem;background:var(--card);line-height:var(--lh);resize:vertical}
+.responder textarea:focus{border-color:var(--green)}
+@media (max-width:560px){ .respuestas{margin-left:.4rem} .responder,.fin-hilo{margin-left:0} }
+
+@media (max-width:560px){
+  .brand h1{font-size:1.7rem} .led{width:2.6rem}
+  .rotulo-in{padding:.8rem 1rem}
+  .rub-fila{grid-template-columns:1fr 4.5rem auto}
+  .cuenta-leida dl{grid-template-columns:1fr}
+  nav.tabs button{padding:.55rem .6rem}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="rotulo">
+  <div class="rotulo-in">
+    <div class="brand">
+      <span class="led" id="cruzCab" aria-hidden="true"></span>
+      <div><h1>Galena</h1><p>Aprende a llevar el Instagram de una farmacia</p></div>
+    </div>
+    <div class="usuario">
+      <span id="quien"></span>
+      <button class="btn small" id="btnSalir" hidden>Cerrar sesión</button>
+      <button class="btn small" id="btnAjustes" aria-expanded="false" aria-controls="ajustes">Aa Ajustes de lectura</button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <section id="ajustes" hidden aria-label="Ajustes de lectura y accesibilidad">
+    <fieldset><legend>Tamaño de letra</legend><div class="seg">
+      <label><input type="radio" name="size" value="normal"> Normal</label>
+      <label><input type="radio" name="size" value="grande"> Grande</label>
+      <label><input type="radio" name="size" value="muy"> Muy grande</label></div></fieldset>
+    <fieldset><legend>Tipo de letra</legend><div class="seg">
+      <label><input type="radio" name="font" value="atk"> Alta legibilidad</label>
+      <label><input type="radio" name="font" value="lexend"> Lectura fácil</label></div></fieldset>
+    <fieldset><legend>Idioma de Galena</legend><div class="seg">
+      <label><input type="radio" name="idioma" value="es"> Castellano</label>
+      <label><input type="radio" name="idioma" value="va"> Valencià</label></div></fieldset>
+    <fieldset><legend>Lectura</legend>
+      <label class="check"><input type="checkbox" id="optEspacio"> Más espacio entre líneas y letras</label>
+      <label class="check" id="lblVoz"><input type="checkbox" id="optVoz"> Leer en voz alta los consejos de Galena</label></fieldset>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones" id="tabs" hidden></nav>
+  <div id="avisoGlobal" role="status" aria-live="polite"></div>
+  <main id="vista" tabindex="-1"></main>
+</div>
+<script src="app.js?v=galena-9"></script>
+</body>
+</html>
