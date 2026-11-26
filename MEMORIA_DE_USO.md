@@ -116,3 +116,11 @@ Cuando la sesión se cierre o caduque, Galena lo avisará en **Grupos > Instagra
 - De Instagram, Galena solo lee cuentas **públicas** y solo cuando el alumno entrega su enlace o la profesora evalúa una cuenta. Las imágenes no se guardan: solo la descripción que hace Galena.
 - Antes de usarla con alumnado real, el centro debe informar al alumnado y a las familias de los menores, y consultarlo con quien lleve la protección de datos.
 - Al acabar el curso: cerrar cada grupo y pulsar **Eliminar grupo y sus datos**.
+
+---
+
+## 8. Código fuente
+
+Todo el proyecto está en GitHub: **https://github.com/erikmorenopino22-dot/galena_ai**
+
+Incluye el código, esta memoria y las guías de instalación, de conexión con Instagram y de entrenamiento de la IA. Para instalar Galena en otro ordenador, descárgalo con **Code > Download ZIP** y sigue `GUIA_INSTALACION.md`. No contiene datos del alumnado.
