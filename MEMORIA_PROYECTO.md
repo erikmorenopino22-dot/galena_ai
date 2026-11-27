@@ -4,7 +4,7 @@
 
 - **Título del proyecto:** Galena, la IA del ciclo de Farmacia y Parafarmacia
 - **Autor/es:** <mark>Erik Moreno Pino</mark>
-- **Fecha de entrega:** <mark>DD/MM/AAAA</mark>
+- **Fecha de entrega:** 27/11/2026
 - **Proyecto base seleccionado:** <mark>Ninguna plantilla: proyecto propio partiendo de cero, con Python (FastAPI) en lugar de Next.js</mark>
 - **Motivo de elección:** <mark>El centro necesitaba una IA que funcionara en un ordenador propio y sin conexión, con un modelo abierto (Ollama). Eso encaja mejor con un servidor en Python que con las plantillas web, que dependen de servicios en la nube.</mark>
 - **Repositorio Git:** https://github.com/erikmorenopino22-dot/galena_ai
