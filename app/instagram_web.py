@@ -17,6 +17,7 @@ cuenta, muestra un CAPTCHA o bloquea, Galena se detiene y lo avisa: no intenta
 saltárselo.
 """
 import base64
+import importlib.util
 import io
 import json
 import threading
@@ -41,11 +42,7 @@ _cache: dict[str, tuple[float, dict]] = {}
 # ---------- estado de la sesión ----------
 
 def playwright_instalado() -> bool:
-    try:
-        import playwright.sync_api  # noqa: F401
-        return True
-    except ImportError:
-        return False
+    return importlib.util.find_spec("playwright") is not None
 
 
 def sesion() -> dict | None:

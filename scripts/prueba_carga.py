@@ -25,7 +25,6 @@ import asyncio
 import getpass
 import os
 import random
-import statistics
 import sys
 import time
 from collections import Counter, defaultdict

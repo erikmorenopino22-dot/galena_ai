@@ -63,7 +63,6 @@ def main():
             # --- valoración: entrada = práctica + rúbrica; salida = criterio del profesorado ---
             criterios = []
             for r in s.rubrica:
-                maximo = float(r["puntos"])
                 p = float(nota.get("puntos", {}).get(r["id"], 0))
                 propuesta = ia.get(r["id"])
                 coincide = propuesta is not None and abs(float(propuesta["puntos"]) - p) < 1e-9
