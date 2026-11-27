@@ -233,7 +233,7 @@ La IA convirtió «una actividad donde la IA intervenga» en un formulario, que 
 
 - **Linter (lint):** `python -m pyflakes app scripts tests iniciar.py`. Pasa sin avisos. Antes avisaba de 3 importaciones o variables sin usar, que se eliminaron.
 - **Compilación de producción (build):** no hay paso de compilación (Python y JavaScript sin framework). Se comprueba la sintaxis de la interfaz con `node --check static/app.js`, que pasa.
-- **Tests automatizados:** `python -m pytest`. Son **42 pruebas, todas superadas**. Cubren:
+- **Tests automatizados:** `python -m pytest`. Son **42 pruebas, todas superadas**. En una instalación sin Playwright, las 2 que abren Chromium se omiten solas (*skipped*) y las otras 40 pasan. Queda un aviso de obsolescencia de la librería Starlette, ajeno al proyecto. Las pruebas cubren:
   - Primer arranque, entrada y permisos por rol.
   - Flujo completo de entrega y nota.
   - Actividades de mejora y actividad de comunidad.
@@ -254,6 +254,7 @@ La IA convirtió «una actividad donde la IA intervenga» en un formulario, que 
 | Entregar sin terminar | Entregar la comunidad sin responder a todos | «Responde antes a @…» | OK |
 | Diseño en móvil | Pantallas a 390 px de ancho | Sin desplazamiento horizontal | OK (corregido un desborde) |
 | Migración | Arrancar la versión nueva con una copia de la base de datos real | Grupos y entregas intactos y actividades nuevas cargadas | OK |
+| Reproducibilidad | Clonar el repositorio en una carpeta vacía y seguir el epígrafe 7.3 | La web arranca, entran las cuentas de prueba y pasan las pruebas | OK (al hacerlo apareció un fallo: 2 pruebas dependían del `.env`. Se corrigió) |
 
 ### 6.3 Limitaciones y fallos conocidos
 
