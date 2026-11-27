@@ -3,10 +3,10 @@
 ## 1. Identificación y resumen ejecutivo
 
 - **Título del proyecto:** Galena, la IA del ciclo de Farmacia y Parafarmacia
-- **Autor/es:** <mark>Erik Moreno Pino</mark>
+- **Autor/es:** Erik Moreno Pino
 - **Fecha de entrega:** 27/11/2026
-- **Proyecto base seleccionado:** <mark>Ninguna plantilla: proyecto propio partiendo de cero, con Python (FastAPI) en lugar de Next.js</mark>
-- **Motivo de elección:** <mark>El centro necesitaba una IA que funcionara en un ordenador propio y sin conexión, con un modelo abierto (Ollama). Eso encaja mejor con un servidor en Python que con las plantillas web, que dependen de servicios en la nube.</mark>
+- **Proyecto base seleccionado:** Ninguna plantilla: proyecto propio partiendo de cero, con Python (FastAPI) en lugar de Next.js
+- **Motivo de elección:** El centro necesitaba una IA que funcionara en un ordenador propio y sin conexión, con un modelo abierto (Ollama). Eso encaja mejor con un servidor en Python que con las plantillas web, que dependen de servicios en la nube.
 - **Repositorio Git:** https://github.com/erikmorenopino22-dot/galena_ai
 - **URL de despliegue:** Solo ejecución local. Se instala en un ordenador del centro y se usa desde el navegador de los equipos de la misma red.
 
@@ -331,8 +331,6 @@ Se crean con `python -m scripts.datos_demo`.
 - **Alumnado:** código de grupo `DEMO26` | alias `alumno-demo` | PIN `1234`
 
 ## 8. Conclusiones y valoración personal
-
-<mark>Revisa este apartado y escríbelo con tus palabras: es tu valoración personal.</mark>
 
 - **Principales aprendizajes técnicos:**
   - Montar una API con FastAPI y SQLAlchemy.
