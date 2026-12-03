@@ -66,7 +66,7 @@ Va dirigida al alumnado y al profesorado del ciclo. Su propuesta principal es qu
 ### 2.3 Modelo de datos y flujo de información
 
 Los datos se guardan en **SQLite** (`galena.db`) con estas tablas:
-- `profesores`: correo y contraseña cifrada.
+- `profesores`: usuario (o correo) y contraseña cifrada.
 - `grupos`: nombre, código y si está activo.
 - `alumnos`: alias y PIN cifrado. No se guarda nada más del alumnado.
 - `casos`: actividades. La rúbrica va en JSON, junto con el tipo (`entrega`, `cuenta` o `comunidad`) y, en las de mejora, su enlace con la actividad que mejoran (`mejora_de`).
@@ -86,7 +86,7 @@ Las preferencias de lectura se guardan solo en el `localStorage` del navegador d
 
 | # | Funcionalidad | Estado | Descripción breve del flujo |
 | --- | --- | --- | --- |
-| 1 | Acceso de profesorado y alumnado | Completa | Profesorado con correo y contraseña. Alumnado con código de grupo, alias y un PIN que elige la primera vez. Bloqueo de 10 minutos tras varios intentos fallidos. |
+| 1 | Acceso de profesorado y alumnado | Completa | Profesorado con usuario y contraseña. Alumnado con código de grupo, alias y un PIN que elige la primera vez. Bloqueo de 10 minutos tras varios intentos fallidos. |
 | 2 | Gestión de grupos | Completa | Crear grupos con código, ver alumnado, cambiar PIN, cerrar y eliminar con todos sus datos. |
 | 3 | Actividades y rúbricas personalizables | Completa | Editor de título, instrucciones, criterios con puntos y bloque, criterios que valora solo la profesora, indicaciones para la IA, tipo, publicar u ocultar. |
 | 4 | Evaluación de la cuenta de Instagram | Parcial | El alumno pega el enlace y recibe su puntuación con la rúbrica de Spain Skills (25 criterios Sí/No en 4 bloques, nota sobre 10) y los puntos a mejorar, sin ver lo que ha leído Galena. Probada de principio a fin con un **Instagram simulado** en local y Chromium real. Falta validarla con el Instagram real, que cambia su web con frecuencia. |

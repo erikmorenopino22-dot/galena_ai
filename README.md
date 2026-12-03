@@ -61,7 +61,7 @@ Para que la IA aprenda el criterio del centro, `scripts/exportar_entrenamiento.p
 
 ## Cómo se usa
 
-1. La profesora entra con su correo y contraseña y crea un **grupo** (por ejemplo, "1º Farmacia A"). Se genera un código de 6 caracteres.
+1. La profesora entra con su usuario y contraseña y crea un **grupo** (por ejemplo, "1º Farmacia A"). Se genera un código de 6 caracteres.
 2. Comparte el código con la clase. Cada alumno entra con el código, un alias y un PIN que elige la primera vez. Si alguien olvida el PIN, la profesora lo cambia desde la pestaña Grupos.
 3. El alumnado pega el enlace de su cuenta o de su publicación y recibe su puntuación por bloques y los puntos a mejorar.
 4. La profesora revisa las entregas, ve la conversación completa y la propuesta de la IA, y pone la nota criterio por criterio con un comentario.

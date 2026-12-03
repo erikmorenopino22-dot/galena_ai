@@ -35,7 +35,7 @@ La instalación desde cero está en [GUIA_INSTALACION.md](GUIA_INSTALACION.md).
 ## 3. Uso por parte del profesorado
 
 ### Entrar
-Pulsa **Soy profesor/a** y entra con tu correo y tu contraseña. Si se te olvida la contraseña, en la carpeta de Galena se puede poner una nueva con:
+Pulsa **Soy profesor/a** y entra con tu **usuario** y tu contraseña (si tu cuenta se creó con un correo, el usuario es ese correo). Si se te olvida la contraseña, en la carpeta de Galena se puede poner una nueva con:
 ```
 .venv\Scripts\python -m scripts.crear_profesor tu@correo.es "Tu nombre"
 ```
