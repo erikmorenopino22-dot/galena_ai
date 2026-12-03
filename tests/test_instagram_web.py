@@ -38,7 +38,8 @@ ANTIGUO = {"data": {"user": {
 # Formato nuevo (API v1: items con code y taken_at), repartido en dos respuestas y con un duplicado
 PERFIL_NUEVO = {"data": {"user": {"username": "farmacia_lopez", "full_name": "Farmacia López", "biography": "Dermocosmética",
                                   "bio_links": [{"url": "https://farmacialopez.es"}], "follower_count": 230,
-                                  "following_count": 41, "media_count": 3}}}
+                                  "following_count": 41, "media_count": 3, "highlight_reel_count": 5,
+                                  "profile_pic_url_hd": "http://img/perfil.jpg"}}}
 POSTS_NUEVO = {"data": {"xdt_api__v1__feed__user_timeline_graphql_connection": {"edges": [
     {"node": {"code": "C1", "taken_at": HACE_3_DIAS, "media_type": 2, "product_type": "clips", "like_count": 25,
               "comment_count": 4, "caption": {"text": "Reel del protector #ISDIN"}, "user": {"username": "farmacia_lopez"},
@@ -96,7 +97,7 @@ class FalsoInstagram(BaseHTTPRequestHandler):
     def do_GET(self):
         base = f"http://127.0.0.1:{self.server.server_port}"
         if self.path == "/farmacia_lopez/":
-            perfil = json.dumps(PERFIL_NUEVO).replace("</", "<\\/")
+            perfil = json.dumps(PERFIL_NUEVO).replace("http://img", base + "/img").replace("</", "<\\/")
             html = f"""<html><body><h1>farmacia_lopez</h1>
 <script type="application/json">{perfil}</script>
 <script>setTimeout(() => fetch("/graphql/query"), 300)</script></body></html>"""
@@ -104,6 +105,10 @@ class FalsoInstagram(BaseHTTPRequestHandler):
         if self.path == "/graphql/query":
             posts = json.loads(json.dumps(POSTS_NUEVO).replace("http://img", base + "/img"))
             return self._enviar(200, "application/json", json.dumps(posts).encode())
+        if self.path == "/p/C1/":
+            post = json.dumps(POSTS_NUEVO).replace("http://img", base + "/img").replace("</", "<\\/")
+            html = f"""<html><body><script type="application/json">{post}</script></body></html>"""
+            return self._enviar(200, "text/html; charset=utf-8", html.encode())
         if self.path.startswith("/img/"):
             return self._enviar(200, "image/png", _png((200, 40, 40)))
         if self.path == "/caducada/":
@@ -149,12 +154,22 @@ def test_navegador_lee_perfil_publicaciones_e_imagenes(falso_instagram):
     assert web.sesion()["usuario"] == "galena_centro"
     d = web.leer_cuenta("https://www.instagram.com/farmacia_lopez/", imagenes=4)
     assert d["metodo"] == "navegador" and d["nombre"] == "Farmacia López" and len(d["publicaciones"]) == 2
-    assert [x["publicacion"] for x in d["imagenes_b64"]] == [0, 1]
+    assert [x["publicacion"] for x in d["imagenes_b64"]] == [-1, 0, 1]  # -1: la foto de perfil
+    assert d["destacadas"] == 5 and "_foto_perfil" not in d
     from PIL import Image
     im = Image.open(io.BytesIO(base64.b64decode(d["imagenes_b64"][0]["b64"])))
     assert max(im.size) <= 640  # se reduce antes de mandarla a la IA
     assert "_imagenes" not in d["publicaciones"][0]
     assert web.leer_cuenta("farmacia_lopez") is d  # la segunda vez reutiliza la lectura
+
+    # Una publicación concreta (actividad de comunidad)
+    pub = web.leer_publicacion("https://www.instagram.com/reel/C1/?igsh=abc")
+    assert pub["codigo"] == "C1" and pub["tipo"] == "reel" and pub["texto"] == "Reel del protector #ISDIN"
+    assert pub["usuario"] == "farmacia_lopez" and pub["imagen_b64"] and "_imagen" not in pub
+    with pytest.raises(instagram.ErrorInstagram, match="no parece de una publicación"):
+        web.leer_publicacion("https://www.instagram.com/farmacia_lopez/")
+    with pytest.raises(instagram.ErrorInstagram, match="no existe"):
+        web.leer_publicacion("https://www.instagram.com/p/NOEXISTE/")
 
 
 def test_navegador_avisa_si_la_sesion_caduca_o_no_existe(falso_instagram):
@@ -177,8 +192,8 @@ def test_entrega_con_navegador_mira_las_imagenes(monkeypatch):
         for p in d["publicaciones"]:
             p.pop("_imagenes"), p.pop("_orden")
         return {**d, "metodo": "navegador", "leida": "2026-11-26T10:00+00:00",
-                "imagenes_b64": [{"publicacion": 0, "b64": "AAA"}, {"publicacion": 1, "b64": "BBB"},
-                                 {"publicacion": 1, "b64": "CCC"}]}
+                "imagenes_b64": [{"publicacion": -1, "b64": "PPP"}, {"publicacion": 0, "b64": "AAA"},
+                                 {"publicacion": 1, "b64": "BBB"}]}
     monkeypatch.setattr(web, "leer_cuenta", leer_falso)
 
     with SessionLocal() as db:
@@ -188,29 +203,21 @@ def test_entrega_con_navegador_mira_las_imagenes(monkeypatch):
     assert c.put("/api/instagram/modo", json={"modo": "navegador"}, headers=tp).json()["modo"] == "navegador"
     est = c.get("/api/instagram", headers=tp).json()
     assert "navegador" in est and "preparado" in est["navegador"]
-    prueba = c.post("/api/instagram/probar", json={"enlace": "farmacia_lopez"}, headers=tp).json()
-    assert prueba["imagenes"] == 3 and "imagenes_b64" not in prueba["datos"]
-    rub = c.get("/api/instagram/rubricas", headers=tp).json()
-    assert [r["id"] for r in rub if r["porDefecto"]] == ["instagram-8-cuenta-intermedia"]
-    assert next(r for r in rub if r["porDefecto"])["puntos"] == 21
-    ev = c.post("/api/instagram/evaluar", json={"enlace": "farmacia_lopez"}, headers=tp).json()
-    assert ev["caso_id"] == "instagram-8-cuenta-intermedia" and len(ev["propuesta_ia"]["criterios"]) == 11
-    assert ev["propuesta_ia"]["criterios"][0]["razonamiento"] and "Datos calculados por Galena" in ev["ficha"]
-    assert "Descripción simulada" in ev["datos"]["publicaciones"][0]["imagen"] and "imagenes_b64" not in ev["datos"]
-    ev5 = c.post("/api/instagram/evaluar", json={"enlace": "farmacia_lopez", "caso_id": "instagram-5-cuenta"}, headers=tp).json()
-    assert ev5["caso_id"] == "instagram-5-cuenta" and len(ev5["propuesta_ia"]["criterios"]) == 11
+    for ruta in ("/api/instagram/probar", "/api/instagram/evaluar"):  # el evaluador de la pantalla de inicio ya no existe
+        assert c.post(ruta, json={"enlace": "x"}, headers=tp).status_code in (404, 405)
 
     g = c.post("/api/grupos", json={"nombre": "Navegador"}, headers=tp).json()
     ha = {"Authorization": "Bearer " + c.post("/api/alumno/entrar", json={"codigo": g["codigo"], "alias": "Leo", "pin": "3333"}).json()["token"]}
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ha).json()
     c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ha)
-    comp = c.post(f"/api/sesiones/{s['id']}/comprobar", headers=ha).json()
-    assert not any(p.get("imagen") for p in comp["cuenta"]["datos"]["publicaciones"])  # comprobar no gasta IA en imágenes
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ha).json()
-    pubs = fin["cuenta"]["datos"]["publicaciones"]
+    assert fin["estado"] == "entregada" and fin["cuenta"] is None  # el alumno no ve lo que ha leído Galena
+    vista = c.get(f"/api/sesiones/{s['id']}", headers=tp).json()
+    cuenta, pubs = vista["cuenta"], vista["cuenta"]["datos"]["publicaciones"]
     assert "Descripción simulada" in pubs[0]["imagen"] and "Descripción simulada" in pubs[1]["imagen"]
-    assert "imagenes_b64" not in fin["cuenta"]["datos"]  # las imágenes no se guardan
-    assert "Lo que se ve en la imagen (portada del vídeo)" in fin["cuenta"]["ficha"]
-    assert "Galena ha mirado las imágenes de las 2 más recientes" in fin["cuenta"]["ficha"]
-    assert fin["estado"] == "entregada"
+    assert "Descripción simulada" in cuenta["datos"]["foto_perfil"]
+    assert "imagenes_b64" not in cuenta["datos"]  # las imágenes no se guardan
+    assert "Foto de perfil (la ha mirado Galena)" in cuenta["ficha"]
+    assert "Lo que se ve en la imagen (portada del vídeo)" in cuenta["ficha"]
+    assert "Galena ha mirado las imágenes de las 2 más recientes" in cuenta["ficha"]
     c.put("/api/instagram/modo", json={"modo": "meta"}, headers=tp)

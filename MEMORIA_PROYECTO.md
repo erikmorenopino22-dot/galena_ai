@@ -32,7 +32,7 @@ Va dirigida al alumnado y al profesorado del ciclo. Su propuesta principal es qu
 | SQLAlchemy 2 + SQLite | Persistencia (profesorado, grupos, actividades, entregas) | Un solo archivo, sin instalar un servidor de base de datos en el centro |
 | Pydantic / pydantic-settings | Validación de las peticiones y configuración desde `.env` | Tipado y mensajes de error claros |
 | PyJWT + scrypt (hashlib) | Sesiones con token y contraseñas/PIN cifrados | Sin dependencias externas; scrypt viene con Python |
-| Ollama + gemma3 (4b/12b) | IA propia «galena»: consejos, valoración y lectura de imágenes | Modelo abierto que funciona en local, admite imágenes y salida JSON con esquema |
+| Ollama + gemma3 (4b/12b) | IA propia «galena»: valoración, seguidor simulado y lectura de imágenes | Modelo abierto que funciona en local, admite imágenes y salida JSON con esquema |
 | httpx | Llamadas a Ollama y a la API de Meta | Cliente HTTP moderno, fácil de simular en las pruebas |
 | Playwright + Chromium | Leer Instagram con un navegador y la sesión del centro | Gratuito y local; la web carga los datos que ve una persona |
 | Pillow | Reducir las imágenes antes de mandarlas a la IA | Menos memoria y más rapidez en un ordenador sin tarjeta gráfica |
@@ -46,8 +46,8 @@ Va dirigida al alumnado y al profesorado del ciclo. Su propuesta principal es qu
   - `auth.py`: entrada de profesorado y alumnado.
   - `grupos.py`.
   - `casos.py`: actividades y rúbricas.
-  - `sesiones.py`: prácticas. Guarda el borrador, da consejos, publica, responde a seguidores, entrega y recoge la nota del profesorado.
-  - `instagram.py`: estado de la conexión y «Evaluar una cuenta».
+  - `sesiones.py`: prácticas. Guarda el borrador, lee la publicación, hace de seguidor, entrega, recoge la nota del profesorado y descarga el Excel de resultados.
+  - `instagram.py`: estado de la conexión con Instagram.
   - `inicio.py`: configuración inicial y carga de actividades.
 - `app/prompts.py`: todos los textos que se envían a la IA y los esquemas JSON de sus respuestas.
 - `app/llm.py`: cliente de Ollama, con reintentos y errores claros, y una IA simulada para las pruebas.
@@ -88,14 +88,14 @@ Las preferencias de lectura se guardan solo en el `localStorage` del navegador d
 | --- | --- | --- | --- |
 | 1 | Acceso de profesorado y alumnado | Completa | Profesorado con correo y contraseña. Alumnado con código de grupo, alias y un PIN que elige la primera vez. Bloqueo de 10 minutos tras varios intentos fallidos. |
 | 2 | Gestión de grupos | Completa | Crear grupos con código, ver alumnado, cambiar PIN, cerrar y eliminar con todos sus datos. |
-| 3 | Actividades y rúbricas personalizables | Completa | Editor de título, instrucciones, criterios y puntos, indicaciones para la IA, tipo, publicar u ocultar. |
-| 4 | Evaluación de la cuenta de Instagram | Parcial | Lectura con navegador y valoración con razonamiento. Probada de principio a fin con un **Instagram simulado** en local y Chromium real. Falta validarla con el Instagram real, que cambia su web con frecuencia. |
+| 3 | Actividades y rúbricas personalizables | Completa | Editor de título, instrucciones, criterios con puntos y bloque, criterios que valora solo la profesora, indicaciones para la IA, tipo, publicar u ocultar. |
+| 4 | Evaluación de la cuenta de Instagram | Parcial | El alumno pega el enlace y recibe su puntuación con la rúbrica de Spain Skills (25 criterios Sí/No en 4 bloques, nota sobre 10) y los puntos a mejorar, sin ver lo que ha leído Galena. Probada de principio a fin con un **Instagram simulado** en local y Chromium real. Falta validarla con el Instagram real, que cambia su web con frecuencia. |
 | 5 | Lectura de imágenes por la IA | Completa (con IA simulada en las pruebas) | Gemma3 describe las imágenes por lotes de 2 y la descripción entra en la ficha. De los reels solo ve la portada. |
-| 6 | Razonamiento paso a paso | Completa | Por cada criterio: qué ha mirado, qué ha encontrado, por qué esa nota y cómo mejorarlo. |
+| 6 | Razonamiento paso a paso | Completa | Por cada criterio: qué ha mirado, qué ha encontrado, por qué se cumple o no y cómo mejorarlo. La profesora ve el razonamiento; el alumno, la mejora. |
 | 7 | Actividades de mejora | Completa | Tras valorar la cuenta, crea hasta 3 actividades según los criterios no logrados. Son 6 actividades editables. |
-| 8 | «Responde a tu comunidad» | Completa | El alumno publica un post; la IA escribe 3 comentarios (pregunta, salud, queja o bulo) y contesta a sus respuestas. Después lo valora. |
-| 9 | Evaluar una cuenta (profesorado) | Completa | Pegar un enlace, elegir rúbrica (por defecto la intermedia de 21 puntos) y ver la valoración sin guardarla. |
-| 10 | Revisión y nota del profesorado | Completa | Ve el trabajo, lo leído y la propuesta de la IA, y pone la nota por criterio con un comentario. |
+| 8 | «Responde a tu comunidad» | Parcial | El alumno pega el enlace de su publicación; la IA la lee, escribe el comentario de un seguidor con dudas y contesta a sus respuestas. Después lo valora con una rúbrica de 8 criterios. Falta probar la lectura de publicaciones con el Instagram real. |
+| 9 | Resultados en Excel | Completa | La profesora descarga las entregas: hoja resumen con la nota por bloques y una hoja por alumno con la rúbrica Sí/No y fórmulas, al estilo de la grilla de evaluación. |
+| 10 | Revisión y nota del profesorado | Completa | Ve la puntuación simplificada de cada entrega, lo leído y la propuesta de la IA, y marca Sí/No en cada criterio con un comentario. |
 | 11 | Accesibilidad | Completa | Tamaño de letra, tipografías de lectura fácil, espaciado, modo oscuro, voz y dictado (según el navegador). |
 | 12 | Copias de seguridad | Completa | Copia diaria automática con comprobación de integridad y botón manual. |
 | 13 | Lectura con la API oficial de Meta | Simulada (desactivada) | El código existe y tiene pruebas con Meta simulado, pero nunca se ha probado con Meta real: el registro de desarrollador se bloqueó por la verificación por SMS. Se quitó de la interfaz. |
@@ -114,14 +114,14 @@ Capturas tomadas con datos de prueba, IA simulada e Instagram simulado. Por eso 
 ![Error de validación](capturas/cap3_validacion.png)
 *Captura 3. Mensaje de error: la cuenta del enlace no existe.*
 
-![Valoración con razonamiento](capturas/cap4_valoracion.png)
-*Captura 4. Valoración de Galena con «Cómo lo ha pensado Galena» abierto.*
+![Puntuación del alumno](capturas/cap4_valoracion.png)
+*Captura 4. Lo que ve el alumno: su puntuación por bloques de la rúbrica y los puntos a mejorar.*
 
 ![Comunidad](capturas/cap5_comunidad.png)
-*Captura 5. Actividad de comunidad: un seguidor queda satisfecho al invitarle a pasar por la farmacia.*
+*Captura 5. Actividad de comunidad: Galena lee la publicación del alumno y un seguidor le plantea sus dudas.*
 
-![Editor de actividad](capturas/cap6_editor.png)
-*Captura 6. Creación y edición de actividades por el profesorado.*
+![Revisar entregas](capturas/cap6_editor.png)
+*Captura 6. Revisión del profesorado: puntuación simplificada de cada entrega y descarga en Excel.*
 
 ## 4. Flujo de trabajo y uso de herramientas de IA
 
@@ -149,6 +149,7 @@ Capturas tomadas con datos de prueba, IA simulada e Instagram simulado. Por eso 
 10. Lectura con navegador.
 11. Rúbrica intermedia y evaluador.
 12. GitHub y memoria.
+13. Rúbrica de Spain Skills, resultados en Excel y nueva actividad de comunidad (se quitan los consejos y el evaluador).
 
 **El contexto que di a la IA:**
 - Los requisitos del centro: inclusiva, local, una IA propia que no fuera Claude, y no cambiar cómo se entra.
@@ -246,12 +247,13 @@ La IA convirtió «una actividad donde la IA intervenga» en un formulario, que 
 | Caso probado | Entrada / acción | Resultado esperado | Resultado obtenido |
 | --- | --- | --- | --- |
 | Caso feliz principal | Alumno entrega el enlace de una cuenta | Valoración con todos los criterios, razonamiento y actividades de mejora | OK (Instagram e IA simulados) |
-| Formulario vacío | «Comprobar mi cuenta» sin enlace | «Pega primero el enlace de tu cuenta de Instagram.» | OK |
+| Formulario vacío | «Evaluar mi cuenta» sin enlace | «Pega primero el enlace.» | OK |
 | Enlace no válido | Enlace de una cuenta inexistente | «La cuenta @… no existe. Revisa el enlace.» | OK |
 | Sin permisos | Un alumno intenta crear una actividad | Rechazo 403 | OK |
 | Credenciales erróneas | PIN o contraseña incorrectos | Error 401; tras varios intentos, bloqueo de 10 minutos | OK (el 401 con prueba automatizada; el bloqueo, revisado a mano) |
 | Sesión de Instagram caducada | Instagram redirige al inicio de sesión | Aviso al alumno y aviso rojo en «Grupos» | OK (simulado) |
-| Entregar sin terminar | Entregar la comunidad sin responder a todos | «Responde antes a @…» | OK |
+| Entregar sin terminar | Entregar la comunidad sin responder al seguidor | «Pulsa primero «Leer publicación» y responde al comentario.» | OK |
+| Excel de resultados | Descargar las entregas | Hoja resumen y una hoja por alumno con Sí/No y nota por bloques | OK |
 | Diseño en móvil | Pantallas a 390 px de ancho | Sin desplazamiento horizontal | OK (corregido un desborde) |
 | Migración | Arrancar la versión nueva con una copia de la base de datos real | Grupos y entregas intactos y actividades nuevas cargadas | OK |
 | Reproducibilidad | Clonar el repositorio en una carpeta vacía y seguir el epígrafe 7.3 | La web arranca, entran las cuentas de prueba y pasan las pruebas | OK (al hacerlo apareció un fallo: 2 pruebas dependían del `.env`. Se corrigió) |
@@ -349,7 +351,7 @@ Se crean con `python -m scripts.datos_demo`.
 - **Mejoras futuras:**
   - Validar la lectura con el Instagram real y hacerla más robusta.
   - Entrenar la IA con las notas reales del profesorado.
-  - Mostrar los consejos mientras se escriben (streaming).
+  - Mostrar las respuestas del seguidor mientras se escriben (streaming).
   - Añadir HTTPS en la red del centro.
   - Exportar las notas a CSV o a Aules.
   - Analizar fotogramas de los reels.

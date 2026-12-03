@@ -75,8 +75,9 @@ def test_enlaces_no_validos(malo):
 def test_sin_conexion_avisa(ent):
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ent["a"]).json()
     c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ent["a"])
-    r = c.post(f"/api/sesiones/{s['id']}/comprobar", headers=ent["a"])
+    r = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"])
     assert r.status_code == 400 and "no está conectada" in r.json()["detail"]
+    assert c.get(f"/api/sesiones/{s['id']}", headers=ent["a"]).json()["estado"] == "en_curso"  # puede volver a intentarlo
 
 
 def test_conexion_solo_profesorado_y_se_comprueba(ent):
@@ -87,43 +88,46 @@ def test_conexion_solo_profesorado_y_se_comprueba(ent):
     r = c.put("/api/instagram", json=datos, headers=ent["p"]).json()
     assert r["configurada"] and r["cuenta"] == "galena_centro" and r["token_final"] == "xxxx"
     assert "token" not in r  # la clave completa nunca vuelve al navegador
-    prueba = c.post("/api/instagram/probar", json={"enlace": "@farmacia_lopez"}, headers=ent["p"]).json()
-    assert "Biografía: Dermocosmética" in prueba["ficha"] and "Hashtags: #LaRochePosay #pielseca" in prueba["ficha"]
+    with SessionLocal() as db:
+        ficha = instagram.ficha(instagram.leer_cuenta(db, "@farmacia_lopez", rutas.cliente_http))
+    assert "Biografía: Dermocosmética" in ficha and "Hashtags: #LaRochePosay #pielseca" in ficha
 
 
 def test_actividad_de_cuenta_completa(ent):
     act = next(a for a in c.get("/api/casos", headers=ent["a"]).json() if a["id"] == "instagram-5-cuenta")
-    assert act["tipo"] == "cuenta" and act["apartados"] == ["Enlace de tu cuenta de Instagram"] and len(act["rubrica"]) == 11
+    assert act["tipo"] == "cuenta" and act["apartados"] == ["Enlace de tu cuenta de Instagram"] and len(act["rubrica"]) == 25
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ent["a"]).json()
     assert s["tipo"] == "cuenta" and s["cuenta"] is None
 
+    # Solo hay que pegar el enlace y pulsar «Evaluar mi cuenta» (entregar)
     c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["instagram.com/personal_ana"]}, headers=ent["a"])
-    r = c.post(f"/api/sesiones/{s['id']}/comprobar", headers=ent["a"])
+    r = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"])
     assert r.status_code == 400 and "profesional" in r.json()["detail"]
 
     c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ent["a"])
-    r = c.post(f"/api/sesiones/{s['id']}/comprobar", headers=ent["a"]).json()
-    d = r["cuenta"]["datos"]
-    assert d["usuario"] == "farmacia_lopez" and d["seguidores"] == 230
-    assert [p["tipo"] for p in d["publicaciones"]] == ["reel", "imagen"]
-
     antes = len(LLAMADAS)
-    r = c.post(f"/api/sesiones/{s['id']}/pista", headers=ent["a"]).json()
-    assert r["pistas"] == 1 and len(LLAMADAS) == antes  # el consejo reutiliza lo ya leído
-
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"]).json()
-    assert len(LLAMADAS) == antes + 1  # al entregar se vuelve a leer la cuenta tal como está
-    assert fin["estado"] == "entregada" and len(fin["propuesta_ia"]["criterios"]) == 11
+    assert len(LLAMADAS) == antes + 1 and fin["estado"] == "entregada"
+    crit = {x["id"]: x for x in fin["propuesta_ia"]["criterios"]}
+    assert len(crit) == 25 and all(crit[i]["nivel"] == "pendiente" for i in ("c20", "c21", "c22"))
+    # El alumno ve su puntuación por bloques, pero no lo que ha leído Galena
+    assert fin["cuenta"] is None
+    nota = fin["nota"]
+    assert nota["maximo"] == 10 and nota["pendiente"] == 2.5 and len(nota["bloques"]) == 4
+    assert [b["pendientes"] for b in nota["bloques"]] == [0, 0, 3, 0]
+    # La profesora sí lo ve
     vista = c.get(f"/api/sesiones/{s['id']}", headers=ent["p"]).json()
-    assert vista["cuenta"]["datos"]["biografia"].startswith("Dermocosmética")
+    d = vista["cuenta"]["datos"]
+    assert d["usuario"] == "farmacia_lopez" and d["seguidores"] == 230 and d["biografia"].startswith("Dermocosmética")
+    assert [p["tipo"] for p in d["publicaciones"]] == ["reel", "imagen"]
 
 
 def test_clave_caducada_se_explica(ent):
     c.put("/api/instagram", json={"ig_user_id": "17841400000000000", "token": "buena" + "x" * 20}, headers=ent["p"])
     with SessionLocal() as db:
         instagram.guardar_config(db, "17841400000000000", "caducada" + "x" * 20)
-    r = c.post("/api/instagram/probar", json={"enlace": "@farmacia_lopez"}, headers=ent["p"])
-    assert r.status_code == 400 and "caducado" in r.json()["detail"]
+    with SessionLocal() as db, pytest.raises(instagram.ErrorInstagram, match="caducado"):
+        instagram.leer_cuenta(db, "@farmacia_lopez", rutas.cliente_http)
 
 
 def test_la_evaluacion_de_cuenta_avisa_de_lo_que_no_se_ve():

@@ -14,12 +14,12 @@ def ia_con(manejador):
     return ia
 
 
-def test_consejo_usa_galena_y_quita_el_razonamiento():
+def test_usa_galena_y_quita_el_razonamiento():
     def h(req):
         cuerpo = json.loads(req.content)
         assert cuerpo["model"] == "galena" and cuerpo["stream"] is False
-        return httpx.Response(200, json={"message": {"content": "<think>pienso</think>- Añade el teléfono."}})
-    assert ia_con(h).pista("consejo") == "- Añade el teléfono."
+        return httpx.Response(200, json={"message": {"content": '<think>{"no": 1}</think>{"texto": "Gracias", "resuelto": true}'}})
+    assert ia_con(h).json("reacción", {"type": "object", "properties": {}}) == {"texto": "Gracias", "resuelto": True}
 
 
 def test_valoracion_con_esquema_y_reintento():
@@ -37,12 +37,12 @@ def test_valoracion_con_esquema_y_reintento():
 
 def test_errores_claros():
     with pytest.raises(ErrorIA, match="no está preparada"):
-        ia_con(lambda req: httpx.Response(404, json={"error": "model not found"})).pista("x")
+        ia_con(lambda req: httpx.Response(404, json={"error": "model not found"})).evaluar("x")
 
     def caido(req):
         raise httpx.ConnectError("no")
     with pytest.raises(ErrorIA, match="no está en marcha"):
-        ia_con(caido).pista("x")
+        ia_con(caido).evaluar("x")
 
 
 class OllamaSimulado:

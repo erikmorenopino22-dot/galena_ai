@@ -49,6 +49,27 @@ def esperar_y_salir(codigo=1):
     sys.exit(codigo)
 
 
+# ---------- 0. Librerías al día ----------
+# Si una versión nueva de Galena necesita otra librería, se instala sola al abrirla.
+def librerias_al_dia():
+    import hashlib
+    req = RAIZ / "requirements.txt"
+    if sys.prefix == sys.base_prefix or not req.exists():  # fuera del entorno de Galena (por ejemplo, Docker)
+        return
+    marca = Path(sys.prefix) / "requisitos.sha256"
+    huella = hashlib.sha256(req.read_bytes()).hexdigest()
+    if marca.exists() and marca.read_text().strip() == huella:
+        return
+    print("Actualizando las librerías de Galena…")
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "-r", str(req)])
+    if r.returncode == 0:
+        marca.write_text(huella)
+    else:
+        print("No se han podido actualizar las librerías. Comprueba la conexión a internet; Galena seguirá con las que tiene.")
+
+
+librerias_al_dia()
+
 # ---------- 1. Configuración ----------
 env = RAIZ / ".env"
 if not env.exists():

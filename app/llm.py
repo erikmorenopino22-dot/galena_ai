@@ -59,13 +59,9 @@ class IALocal:
         texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.S).strip()
         return texto
 
-    def pista(self, prompt: str) -> str:
-        texto = self._chat(self.modelo_chat, [{"role": "user", "content": prompt}], max_tokens=400)
-        return texto or "Repasa los criterios de la rúbrica y comprueba que cada apartado responde a alguno."
-
     def evaluar(self, prompt: str) -> dict:
         esquema = ESQUEMA_VALORACION
-        prompt += "\n\nResponde solo con un objeto JSON con los campos: criterios (lista con id, mirado, encontrado, razonamiento, puntos y mejora, en ese orden), fortalezas y mejorar."
+        prompt += "\n\nResponde solo con un objeto JSON con los campos: criterios (lista con id, mirado, encontrado, razonamiento, cumple y mejora, en ese orden), fortalezas y mejorar."
         for _ in range(2):  # los modelos pequeños a veces fallan el formato: se reintenta una vez
             texto = self._chat(self.modelo_eval, [{"role": "user", "content": prompt}], formato=esquema, max_tokens=4500)
             try:
@@ -108,15 +104,12 @@ class IALocal:
 class FakeIA:
     """Respuestas simuladas: para pruebas y para enseñar la app sin gastar."""
 
-    def pista(self, prompt: str) -> str:
-        return "(Consejo simulado) Añade el teléfono de la farmacia a la biografía."
-
     def evaluar(self, prompt: str) -> dict:
-        ids = [l.split(" | ")[0] for l in prompt.splitlines() if " | " in l and not l.startswith("Rúbrica")]
+        ids = [x for x in (l.split(" | ")[0] for l in prompt.splitlines() if " | " in l) if re.fullmatch(r"[\w-]{1,40}", x)]
         return {
             "criterios": [{"id": i, "mirado": "La biografía.", "encontrado": "Valoración simulada.",
-                           "razonamiento": "Cumple el criterio a medias.", "puntos": 0.5,
-                           "mejora": "Añade el teléfono: «Tel. 960 000 000»."} for i in ids],
+                           "razonamiento": "Se cumple." if n % 2 == 0 else "No se cumple.", "cumple": n % 2 == 0,
+                           "mejora": "Añade el teléfono: «Tel. 960 000 000»."} for n, i in enumerate(ids)],
             "fortalezas": "Has completado todos los apartados.",
             "mejorar": "Explica mejor qué servicios ofrece la farmacia.",
         }

@@ -10,11 +10,11 @@ Funciona en **un ordenador del centro**, con una IA propia que se ejecuta en ese
 
 | Actividad | Qué hace el alumno | Qué hace Galena |
 | --- | --- | --- |
-| **Evaluación de tu cuenta de Instagram** | Pega el enlace de la cuenta de su farmacia. | Entra en la cuenta, lee el perfil y las últimas 12 publicaciones, mira las imágenes más recientes y la valora con la rúbrica. |
-| **Responde a tu comunidad** | Escribe una publicación, la publica y responde a los comentarios. | Hace de 3 seguidores (una pregunta, una consulta de salud, una queja o un bulo) que contestan según lo que les diga el alumno. Al final valora cómo ha atendido a su comunidad. |
+| **Evaluación de tu cuenta de Instagram** | Pega el enlace de la cuenta de su farmacia y pulsa **Evaluar mi cuenta**. | Entra en la cuenta, lee el perfil, la foto de perfil y las últimas 12 publicaciones, mira las imágenes más recientes y la puntúa con la rúbrica de Spain Skills (4 bloques, nota sobre 10). Le enseña su puntuación y los puntos a mejorar. |
+| **Responde a tu comunidad** | Pega el enlace de una de sus publicaciones y responde al seguidor. | Lee la publicación y escribe el comentario de un seguidor con dudas sobre ella. El seguidor contesta según lo que le diga el alumno. Al final valora cómo ha atendido sus dudas. |
 | **Actividades de mejora** | Hace las que Galena le propone. | Después de valorar su cuenta, le propone hasta 3 actividades (reescribir la biografía, planificar un mes de publicaciones, el guion de un reel…) según lo que no haya conseguido. |
 
-En todas, Galena explica cada criterio paso a paso: **qué ha mirado, qué ha encontrado, por qué pone esa puntuación y cómo mejorarlo**. Su valoración es solo una propuesta: **la nota la pone siempre la profesora o el profesor**.
+Cada criterio de la rúbrica es **Sí o No**, como en la grilla de evaluación. Galena explica a la profesora cada decisión paso a paso (**qué ha mirado, qué ha encontrado y por qué**) y al alumno le dice **cómo mejorar** lo que no cumple. Su valoración es solo una propuesta: **la nota la pone siempre la profesora o el profesor**. Lo que Galena no puede comprobar (el bloque de estadísticas, que solo ve el alumno en su cuenta) lo valora directamente la profesora.
 
 ---
 
@@ -44,21 +44,23 @@ Pulsa **Soy profesor/a** y entra con tu correo y tu contraseña. Si se te olvida
 - **Crear un grupo** para cada clase (por ejemplo, «1º Farmacia A»). Galena genera un **código de 6 letras**: dáselo al alumnado.
 - **Ver alumnado**: lista de alumnos y botón para cambiar el PIN de quien lo haya olvidado.
 - **Cerrar grupo**: nadie más puede entrar con ese código. Un grupo cerrado se puede eliminar con todos sus datos al acabar el curso.
-- **Instagram**: desde aquí se puede **evaluar cualquier cuenta pública**. Pega el enlace, elige la rúbrica y pulsa **Leer y evaluar**. Galena muestra la nota criterio por criterio con su razonamiento. Esta prueba no se guarda. Si aparece el aviso rojo *«La sesión de Instagram de Galena está cerrada»*, mira el apartado 5.
+- **Instagram**: si aparece el aviso rojo *«La sesión de Instagram de Galena está cerrada»*, Galena no puede leer las cuentas: mira el apartado 5.
 - **Copias de seguridad**: Galena hace una al día sola; también hay un botón para hacerla en el momento.
 - **Dar acceso a otra profesora o profesor**, al final de la página.
 
 ### Pestaña «Actividades y rúbricas»
 - Cada actividad muestra su tipo en una franja de color con un dibujo: cuenta de Instagram, comunidad (Galena hace de seguidores), trabajo escrito o actividad de mejora.
-- **Editar**: cambiar el título, las instrucciones, los criterios de la rúbrica y sus puntos, y las **indicaciones para Galena** (cómo debe puntuar; el alumnado no las ve).
+- **Editar**: cambiar el título, las instrucciones, los criterios de la rúbrica (con sus puntos y su **bloque**) y las **indicaciones para Galena** (cómo debe puntuar; el alumnado no las ve). Si un criterio no lo puede comprobar Galena, marca **«Lo valora la profesora»**.
 - **Publicar u ocultar** una actividad para el alumnado.
-- Viene una rúbrica de **nivel intermedio para farmacias** (11 criterios, 21 puntos), oculta para el alumnado: se usa en «Evaluar una cuenta» y se puede publicar si se quiere usar en clase.
+- La evaluación de la cuenta usa la **rúbrica de Spain Skills**: 25 criterios en 4 bloques de 2,5 puntos (pasos esenciales de la cuenta, post de dermocosmética, estadísticas y perfil top). La de «Responde a tu comunidad» tiene 8 criterios de 1,25 puntos.
 - **Crear una actividad de mejora**: al crear una actividad, elige «Sí, de mejora de…» y marca los criterios que trabaja.
 
 ### Pestaña «Revisar entregas»
 1. Filtra por grupo o por estado (*entregadas*, *revisadas*).
-2. Pulsa **Revisar**: ves el trabajo del alumno, lo que leyó Galena de su cuenta (o la conversación con los seguidores) y la **propuesta de Galena** con su razonamiento.
-3. Pon los puntos de cada criterio y un comentario, y guarda. El alumno verá **«Nota de tu profesora»**.
+2. En la columna **Puntuación** ves la nota de cada entrega sobre 10, con una barrita por bloque. Pone «Galena» mientras es su propuesta y «Nota final» cuando ya la has revisado.
+3. Pulsa **Revisar**: ves lo que leyó Galena de la cuenta (o la conversación con el seguidor) y su **propuesta** con el razonamiento de cada criterio.
+4. Marca **Sí o No** en cada criterio (vienen marcados como propone Galena; los de estadísticas te tocan a ti), escribe un comentario y guarda. El alumno verá **«Nota de tu profesora»**.
+5. **Descargar Excel**: descarga las entregas del grupo y estado elegidos. Trae una hoja **Resumen** con la nota por bloques de cada alumno y una hoja por alumno con la rúbrica al estilo de la grilla: Sí/No en cada criterio, sus puntos y la nota. Si cambias un Sí/No en el Excel, la nota se recalcula sola.
 
 ---
 
@@ -68,13 +70,12 @@ Pulsa **Soy profesor/a** y entra con tu correo y tu contraseña. Si se te olvida
 Pulsa **Soy alumno/a** y escribe el **código del grupo**, un **alias** (mejor que no sea el nombre completo) y un **PIN** de 4 a 8 números que eliges la primera vez. Recuerda el PIN: es tu contraseña.
 
 ### Hacer una actividad
-- **Evaluación de tu cuenta**: pega el enlace de tu cuenta de Instagram (tiene que ser **pública**). Con **Comprobar mi cuenta** ves qué lee Galena. Cuando quieras, pulsa **Entregar** (dos veces, para confirmar).
-- **Responde a tu comunidad**: escribe tu publicación (el texto y, entre corchetes, qué se verá en la foto o el vídeo) y pulsa **Publicar**. Responde a cada seguidor como lo haría la farmacia. Cuando hayas respondido a todos, **Entregar**.
-- En cualquier momento puedes pulsar **Pedir consejo a Galena**.
+- **Evaluación de tu cuenta**: pega el enlace de tu cuenta de Instagram (tiene que ser **pública**) y pulsa **Evaluar mi cuenta**. Galena tarda 2 o 3 minutos. Cuando mejores tu cuenta, puedes volver a evaluarla.
+- **Responde a tu comunidad**: pega el enlace de una de tus publicaciones y pulsa **Leer publicación**. Un seguidor te escribirá un comentario con dudas: respóndele como lo haría la farmacia. Cuando las hayas resuelto, **Entregar** (dos veces, para confirmar).
 - Lo que escribes **se guarda solo**: puedes volver otro día y seguir.
 
 ### Después de entregar
-- Verás la **valoración orientativa de Galena** y, en cada criterio, **«Cómo lo ha pensado Galena»**.
+- Verás **tu puntuación** sobre 10, por bloques, y la lista de **puntos a mejorar** con lo que tienes que hacer en cada uno. No verás lo que Galena ha leído de tu cuenta.
 - Si algo no estaba logrado, Galena te propone **actividades de mejora**. Las tienes debajo de la nota y arriba en *Actividades*.
 - Cuando la profesora la revise, verás su **nota** en *Mis entregas*.
 

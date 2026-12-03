@@ -1,20 +1,13 @@
 """Conexión de Galena con Instagram, gestionada por el profesorado desde la web."""
-import copy
-
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from sqlalchemy import select
-
-from .. import instagram, instagram_web, prompts
-from ..config import get_settings
+from .. import instagram, instagram_web
 from ..db import get_db
 from ..deps import solo_profe
-from ..llm import ErrorIA, get_ia
-from ..models import Caso, Profesor
-from ..valoracion import mirar_imagenes, valorar
+from ..models import Profesor
 
 router = APIRouter(prefix="/api/instagram", tags=["instagram"])
 
@@ -30,17 +23,6 @@ class Conexion(BaseModel):
 
 class Modo(BaseModel):
     modo: str = Field(pattern=r"^(meta|navegador)$")
-
-
-class Prueba(BaseModel):
-    enlace: str = Field(min_length=1, max_length=300)
-
-
-class Evaluar(Prueba):
-    caso_id: str | None = Field(default=None, max_length=80)
-
-
-RUBRICA_POR_DEFECTO = "instagram-8-cuenta-intermedia"
 
 
 @router.get("")
@@ -86,49 +68,3 @@ def conectar(d: Conexion, _: Profesor = Depends(solo_profe), db: Session = Depen
     db.merge(Ajuste(clave=instagram.CLAVE, valor=ajuste))
     db.commit()
     return estado(_, db)
-
-
-@router.post("/probar")
-def probar(d: Prueba, _: Profesor = Depends(solo_profe), db: Session = Depends(get_db)):
-    """Lee una cuenta para ver qué datos obtendría Galena."""
-    try:
-        datos = dict(instagram.leer(db, d.enlace, cliente_http))
-    except instagram.ErrorInstagram as e:
-        raise HTTPException(400, str(e))
-    imagenes = len(datos.pop("imagenes_b64", None) or [])
-    return {"datos": datos, "ficha": instagram.ficha(datos), "imagenes": imagenes}
-
-
-@router.post("/evaluar")
-def evaluar(d: Evaluar, _: Profesor = Depends(solo_profe), db: Session = Depends(get_db)):
-    """La profesora pega el enlace de una cuenta y Galena la lee, mira sus imágenes y la valora
-    con la rúbrica de una actividad de cuenta (por defecto, la intermedia). No se guarda nada."""
-    cuentas = list(db.scalars(select(Caso).where(Caso.tipo == "cuenta").order_by(Caso.titulo)))
-    caso = next((c for c in cuentas if c.id == (d.caso_id or RUBRICA_POR_DEFECTO)), None) or (cuentas[0] if cuentas else None)
-    if not caso:
-        raise HTTPException(404, "No hay ninguna actividad de cuenta con rúbrica.")
-    try:
-        datos = copy.deepcopy(instagram.leer(db, d.enlace, cliente_http, imagenes=get_settings().instagram_imagenes))
-    except instagram.ErrorInstagram as e:
-        raise HTTPException(400, str(e))
-    imagenes = datos.pop("imagenes_b64", None) or []
-    try:
-        if imagenes:
-            mirar_imagenes(datos, imagenes)
-        texto = instagram.ficha(datos)
-        para = [{"apartado": "Enlace de la cuenta", "texto": d.enlace},
-                {"apartado": f"Datos leídos de Instagram ({datos['leida'][:10]})", "texto": texto}]
-        bruto = get_ia().evaluar(prompts.evaluacion(caso.titulo, caso.rubrica, para, caso.personaje, "es", tipo="cuenta"))
-    except ErrorIA as e:
-        raise HTTPException(503, str(e))
-    return {"datos": datos, "ficha": texto, "caso_id": caso.id, "caso_titulo": caso.titulo,
-            "rubrica": caso.rubrica, "propuesta_ia": valorar(caso.rubrica, bruto),
-            "rubricas": [{"id": c.id, "titulo": c.titulo} for c in cuentas]}
-
-
-@router.get("/rubricas")
-def rubricas(_: Profesor = Depends(solo_profe), db: Session = Depends(get_db)):
-    """Actividades de cuenta con las que se puede evaluar."""
-    cuentas = db.scalars(select(Caso).where(Caso.tipo == "cuenta").order_by(Caso.titulo))
-    return [{"id": c.id, "titulo": c.titulo, "puntos": sum(r["puntos"] for r in c.rubrica),
-             "porDefecto": c.id == RUBRICA_POR_DEFECTO} for c in cuentas]

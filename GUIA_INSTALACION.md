@@ -50,10 +50,12 @@ Si Windows pregunta si quieres permitir el acceso a la red, elige **Permitir** e
 
 ## Actividades
 
-- **Evaluación de tu cuenta de Instagram:** Galena lee la cuenta real del alumno y la valora.
-- **Responde a tu comunidad:** el alumno publica un post y Galena hace de 3 seguidores que comentan (una pregunta, una consulta de salud y una queja o un bulo). Cada seguidor contesta según lo que le responda el alumno. Al final Galena valora cómo ha atendido a su comunidad. No necesita internet.
+- **Evaluación de tu cuenta de Instagram:** Galena lee la cuenta real del alumno y la puntúa con la rúbrica de Spain Skills (nota sobre 10 y puntos a mejorar).
+- **Responde a tu comunidad:** el alumno pega el enlace de una de sus publicaciones; Galena la lee y escribe el comentario de un seguidor con dudas, que contesta según lo que le responda el alumno. Al final Galena valora cómo ha atendido sus dudas.
 
-### Conectar la evaluación de la cuenta
+Las dos leen Instagram, así que el ordenador de Galena necesita internet y la sesión de Instagram del centro.
+
+### Conectar Galena con Instagram
 
 La actividad de Galena lee la cuenta real del alumno desde Instagram. Para que funcione, hay que conectar Galena con Instagram una vez y el ordenador necesita internet. Los pasos están en `CONECTAR_INSTAGRAM.md`. Desde *Actividades y rúbricas* se pueden cambiar sus criterios y crear otras actividades.
 
@@ -86,11 +88,10 @@ Al valorar, Galena explica cada criterio paso a paso (qué ha mirado, qué ha en
 Con Galena abierta, abre una terminal en su carpeta y escribe (con tu correo de profesor):
 
 ```
-.venv\Scripts\python -m scripts.prueba_carga --email tu@correo.es      (Windows)
-.venv/bin/python -m scripts.prueba_carga --email tu@correo.es          (Linux / Mac)
+.venv\Scripts\python -m scripts.prueba_carga --email tu@correo.es --enlace https://www.instagram.com/una_cuenta/ --publicacion https://www.instagram.com/p/XXXXXXXXXXX/      (Windows)
 ```
 
-Simula a 25 alumnos haciendo una actividad a la vez durante unos minutos, en un grupo temporal que se borra solo al terminar. El resultado dice **BIEN**, **ACEPTABLE** o **INSUFICIENTE** para los consejos de Galena y para la valoración, y se guarda en un archivo `prueba_carga_….txt`. Para otro tamaño de grupo, añade `--alumnos 15`. Hazla fuera del horario de clase: durante la prueba el servidor va cargado.
+(En Linux / Mac, `.venv/bin/python` en lugar de `.venv\Scripts\python`.) Simula a 25 alumnos haciendo las actividades a la vez durante unos minutos, con esa cuenta y esa publicación, en un grupo temporal que se borra solo al terminar. El resultado dice **BIEN**, **ACEPTABLE** o **INSUFICIENTE** para las respuestas del seguidor y para la valoración, y se guarda en un archivo `prueba_carga_….txt`. Para otro tamaño de grupo, añade `--alumnos 15`. Hazla fuera del horario de clase: durante la prueba el servidor va cargado.
 
 ## Copias de seguridad y actualizaciones
 

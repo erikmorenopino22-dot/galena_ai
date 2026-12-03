@@ -1,15 +1,14 @@
 import copy
-import random
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import instagram, prompts
+from .. import instagram, instagram_web, prompts
 from ..config import get_settings
-from ..valoracion import mirar_imagenes as describir_imagenes, valorar
+from ..valoracion import mirar_imagenes as describir_imagenes, resumen, valorar
 from ..db import get_db
 from ..deps import Usuario, solo_alumno, solo_profe, usuario_actual
 from ..limites import consumir_mensaje_ia
@@ -77,8 +76,10 @@ def _guardar_hilo(s: Sesion, h: dict) -> None:
 def material(s: Sesion) -> list[dict]:
     """Lo que Galena valora, con lo ya guardado (sin volver a leer Instagram)."""
     if s.caso.tipo == "comunidad" and hilo(s):
-        return [{"apartado": "Publicación del alumno", "texto": campos(s)[0]["texto"]},
-                {"apartado": "Comentarios de los seguidores y respuestas del alumno", "texto": prompts.hilo_texto(hilo(s))}]
+        h = hilo(s)
+        pub = prompts.publicacion_texto(h["publicacion"]) if h.get("publicacion") else campos(s)[0]["texto"]
+        return [{"apartado": "Publicación del alumno (leída de Instagram)", "texto": pub},
+                {"apartado": "Comentario del seguidor y respuestas del alumno", "texto": prompts.hilo_texto(h)}]
     if s.caso.tipo == "cuenta" and cuenta(s):
         leida = cuenta(s)
         return [*campos(s), {"apartado": f"Datos leídos de Instagram ({leida['datos']['leida'][:10]})", "texto": leida["ficha"]}]
@@ -173,12 +174,24 @@ def _total_profe(s: Sesion) -> float | None:
     return sum(float(s.evaluacion_profe["puntos"].get(r["id"], 0)) for r in s.rubrica)
 
 
+def nota(s: Sesion) -> dict | None:
+    """Puntuación simplificada (total y por bloques): la de la profesora si ya la ha puesto; si no, la de Galena."""
+    if s.evaluacion_profe:
+        criterios = [{"id": r["id"], "puntos": float(s.evaluacion_profe["puntos"].get(r["id"], 0)), "nivel": "revisado"}
+                     for r in s.rubrica]
+    elif s.propuesta_ia:
+        criterios = s.propuesta_ia["criterios"]
+    else:
+        return None
+    return {**resumen(s.rubrica, criterios), "de": "profesora" if s.evaluacion_profe else "galena"}
+
+
 def _out(s: Sesion, para_profe: bool, db: Session | None = None) -> SesionOut:
     ver_rubrica = para_profe or s.caso.rubrica_visible or s.estado != "en_curso"
     return SesionOut(
         id=s.id, caso_id=s.caso_id, caso_titulo=s.caso_titulo, modulo=s.caso.modulo, instrucciones=s.caso.situacion,
         rubrica=s.rubrica if ver_rubrica else [], estado=s.estado, idioma=s.idioma, pistas=s.pistas,
-        tipo=s.caso.tipo or "entrega", cuenta=cuenta(s), hilo=hilo(s), campos=campos(s), consejos=[m["t"] for m in s.mensajes if m.get("r") == "pista"],
+        tipo=s.caso.tipo or "entrega", cuenta=cuenta(s) if para_profe else None, hilo=hilo(s), campos=campos(s), nota=nota(s),
         mensajes=[m for m in s.mensajes if m.get("r") in ("cliente", "alumno")],
         propuesta_ia=s.propuesta_ia, evaluacion_profe=s.evaluacion_profe, propuesta=propuesta(s),
         mejoras_propuestas=[{"id": m.id, "titulo": m.caso_titulo, "estado": m.estado,
@@ -194,7 +207,7 @@ def _resumen(s: Sesion, para_profe: bool) -> SesionResumen:
     return SesionResumen(
         es_mejora=motivo is not None, origen_titulo=motivo["origen_titulo"] if motivo else None,
         id=s.id, caso_id=s.caso_id, caso_titulo=s.caso_titulo, estado=s.estado, inicio=s.inicio, fin=s.fin,
-        puntos_ia=_total_ia(s), puntos_profe=_total_profe(s), puntos_max=_max(s),
+        puntos_ia=_total_ia(s), puntos_profe=_total_profe(s), puntos_max=_max(s), nota=nota(s),
         alias=s.alumno.alias if para_profe else None, grupo=s.alumno.grupo.nombre if para_profe else None,
     )
 
@@ -267,20 +280,6 @@ def _sin_contenido(s: Sesion) -> bool:
     return not any(c["texto"].strip() for c in campos(s))
 
 
-@router.post("/sesiones/{sesion_id}/comprobar", response_model=SesionOut)
-def comprobar_cuenta(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session = Depends(get_db)):
-    """Lee la cuenta de Instagram del enlace para que el alumno vea qué datos tendrá Galena. No usa la IA."""
-    s = _sesion_propia_en_curso(db, sesion_id, alumno)
-    if s.caso.tipo != "cuenta":
-        raise HTTPException(409, "Esta actividad no es de cuenta de Instagram.")
-    try:
-        instagram.extraer_usuario(campos(s)[0]["texto"])
-    except instagram.ErrorInstagram as e:
-        raise HTTPException(400, str(e))
-    _leer_cuenta(db, s)
-    return _out(s, False, db)
-
-
 MAX_RESPUESTAS = 3  # respuestas de la farmacia por comentario
 
 
@@ -290,30 +289,36 @@ def _limpio(texto, largo: int) -> str:
 
 @router.post("/sesiones/{sesion_id}/publicar", response_model=SesionOut)
 def publicar(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session = Depends(get_db)):
-    """Actividad de comunidad: publica el post y Galena escribe los comentarios de los seguidores."""
+    """Actividad de comunidad: Galena lee la publicación del enlace, mira su imagen y escribe
+    el comentario de un seguidor con dudas sobre ella."""
     s = _sesion_propia_en_curso(db, sesion_id, alumno)
     if s.caso.tipo != "comunidad":
         raise HTTPException(409, "Esta actividad no es de comunidad.")
     if hilo(s):
-        raise HTTPException(409, "Ya has publicado.")
-    texto = campos(s)[0]["texto"]
-    if len(texto.strip()) < 20:
-        raise HTTPException(409, "Escribe tu publicación antes de publicarla (el texto y qué se verá en la foto o el vídeo).")
+        raise HTTPException(409, "Galena ya ha leído tu publicación.")
+    try:
+        pub = copy.deepcopy(instagram_web.leer_publicacion(campos(s)[0]["texto"]))
+    except instagram.ErrorInstagram as e:
+        raise HTTPException(400, str(e))
+    imagen = pub.pop("imagen_b64", None)
     consumir_mensaje_ia(alumno.id)
-    tipos = ["pregunta", "salud", random.choice(["queja", "bulo"])]
-    bruto = get_ia().json(prompts.comentarios(s.caso_titulo, texto, s.caso.personaje, s.idioma, tipos),
-                          prompts.ESQUEMA_COMENTARIOS, max_tokens=900)
+    if imagen:
+        vista = get_ia().describir_imagenes([imagen], prompts.describir_imagenes([pub]))
+        if vista and vista[0]:
+            pub["imagen"] = vista[0][:600]
+    tipos = ["dudas"]
+    bruto = get_ia().json(prompts.comentarios(s.caso_titulo, prompts.publicacion_texto(pub), s.caso.personaje, s.idioma, tipos),
+                          prompts.ESQUEMA_COMENTARIOS, max_tokens=500)
     lista = []
     for n, c in enumerate([c for c in bruto.get("comentarios", []) if isinstance(c, dict)][:len(tipos)]):
         usuario = re.sub(r"[^a-z0-9._]", "", _limpio(c.get("usuario"), 30).lower().lstrip("@")) or f"seguidor{n + 1}"
         if not _limpio(c.get("texto"), 400):
             continue
-        lista.append({"usuario": usuario, "quien": _limpio(c.get("quien"), 300),
-                      "tipo": c.get("tipo") if c.get("tipo") in prompts.TIPOS_COMENTARIO else tipos[n],
+        lista.append({"usuario": usuario, "quien": _limpio(c.get("quien"), 300), "tipo": tipos[n],
                       "texto": _limpio(c.get("texto"), 400), "respuestas": [], "cerrado": False})
     if not lista:
-        raise HTTPException(502, "Galena no ha podido escribir los comentarios. Pulsa otra vez en Publicar.")
-    _guardar_hilo(s, {"publicado": datetime.now(timezone.utc).isoformat(), "comentarios": lista})
+        raise HTTPException(502, "Galena no ha podido escribir el comentario. Pulsa otra vez en «Leer publicación».")
+    _guardar_hilo(s, {"publicado": datetime.now(timezone.utc).isoformat(), "publicacion": pub, "comentarios": lista})
     db.commit()
     return _out(s, False, db)
 
@@ -324,7 +329,7 @@ def responder(sesion_id: int, d: Respuesta, alumno: Alumno = Depends(solo_alumno
     s = _sesion_propia_en_curso(db, sesion_id, alumno)
     h = hilo(s)
     if not h:
-        raise HTTPException(409, "Publica primero tu publicación.")
+        raise HTTPException(409, "Pulsa primero «Leer publicación».")
     if d.comentario >= len(h["comentarios"]):
         raise HTTPException(404, "Ese comentario no existe.")
     c = h["comentarios"][d.comentario]
@@ -332,7 +337,8 @@ def responder(sesion_id: int, d: Respuesta, alumno: Alumno = Depends(solo_alumno
         raise HTTPException(409, f"La conversación con @{c['usuario']} ya ha terminado.")
     consumir_mensaje_ia(alumno.id)
     c["respuestas"].append({"de": "farmacia", "t": d.texto.strip()})
-    r = get_ia().json(prompts.reaccion(campos(s)[0]["texto"], c, s.idioma), prompts.ESQUEMA_REACCION, max_tokens=250)
+    pub = prompts.publicacion_texto(h["publicacion"]) if h.get("publicacion") else campos(s)[0]["texto"]
+    r = get_ia().json(prompts.reaccion(pub, c, s.idioma), prompts.ESQUEMA_REACCION, max_tokens=250)
     contesta = _limpio(r.get("texto"), 400)
     if contesta:
         c["respuestas"].append({"de": "seguidor", "t": contesta})
@@ -344,30 +350,16 @@ def responder(sesion_id: int, d: Respuesta, alumno: Alumno = Depends(solo_alumno
     return _out(s, False, db)
 
 
-@router.post("/sesiones/{sesion_id}/pista", response_model=SesionOut)
-def pedir_consejo(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session = Depends(get_db)):
-    s = _sesion_propia_en_curso(db, sesion_id, alumno)
-    if _sin_contenido(s):
-        raise HTTPException(409, "Escribe algo en algún apartado antes de pedir consejo.")
-    para = _para_galena(db, s, releer=False)
-    consumir_mensaje_ia(alumno.id)
-    texto = get_ia().pista(prompts.pista(s.caso_titulo, s.rubrica, para, s.caso.personaje, s.idioma,
-                                         tipo=s.caso.tipo or "entrega"))
-    s.mensajes = [*s.mensajes, {"r": "pista", "t": texto}]
-    s.pistas += 1
-    db.commit()
-    return _out(s, False, db)
-
-
 @router.post("/sesiones/{sesion_id}/terminar", response_model=SesionOut)
 def entregar(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session = Depends(get_db)):
     s = _sesion_propia_en_curso(db, sesion_id, alumno)
     if _sin_contenido(s):
-        raise HTTPException(409, "La entrega está vacía. Rellena los apartados antes de entregar.")
+        raise HTTPException(409, "Pega primero el enlace." if s.caso.tipo in ("cuenta", "comunidad")
+                            else "La entrega está vacía. Rellena los apartados antes de entregar.")
     if s.caso.tipo == "comunidad":
         h = hilo(s)
         if not h:
-            raise HTTPException(409, "Publica primero tu publicación y responde a los comentarios.")
+            raise HTTPException(409, "Pulsa primero «Leer publicación» y responde al comentario.")
         sin = [c["usuario"] for c in h["comentarios"] if not any(r["de"] == "farmacia" for r in c["respuestas"])]
         if sin:
             raise HTTPException(409, "Responde antes a " + ", ".join("@" + u for u in sin) + ".")
@@ -402,6 +394,23 @@ def entregas(estado: str | None = None, grupo_id: int | None = None,
     return [_resumen(s, True) for s in db.scalars(q)]
 
 
+@router.get("/entregas/excel")
+def entregas_excel(estado: str | None = None, grupo_id: int | None = None,
+                   profe: Profesor = Depends(solo_profe), db: Session = Depends(get_db)):
+    """Las entregas (con los mismos filtros que la lista) en un Excel con la rúbrica de cada una."""
+    from ..excel import libro
+    q = (select(Sesion).join(Alumno).join(Grupo).where(Grupo.profesor_id == profe.id, Sesion.estado != "en_curso")
+         .order_by(Grupo.nombre, Alumno.alias, Sesion.inicio).limit(500))
+    if estado:
+        q = q.where(Sesion.estado == estado)
+    if grupo_id:
+        q = q.where(Grupo.id == grupo_id)
+    nombre = f"galena_resultados_{datetime.now():%Y%m%d_%H%M}.xlsx"
+    return Response(libro(list(db.scalars(q))),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
+
+
 @router.put("/sesiones/{sesion_id}/nota", response_model=SesionOut)
 def poner_nota(sesion_id: int, d: NotaProfe, profe: Profesor = Depends(solo_profe), db: Session = Depends(get_db)):
     s = _sesion_visible(db, sesion_id, Usuario("profe", profesor=profe))
@@ -409,8 +418,9 @@ def poner_nota(sesion_id: int, d: NotaProfe, profe: Profesor = Depends(solo_prof
         raise HTTPException(409, "El alumno todavía no ha entregado este trabajo.")
     puntos = {}
     for r in s.rubrica:
+        maximo = float(r["puntos"])
         v = float(d.puntos.get(r["id"], 0))
-        puntos[r["id"]] = max(0.0, min(float(r["puntos"]), v))
+        puntos[r["id"]] = maximo if maximo > 0 and v >= maximo / 2 else 0.0  # cada criterio es Sí o No
     s.evaluacion_profe = {"puntos": puntos, "comentario": d.comentario.strip(), "profesor": profe.nombre,
                           "fecha": datetime.now(timezone.utc).isoformat()}
     s.estado = "revisada"

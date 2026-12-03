@@ -26,9 +26,8 @@ def test_primer_arranque():
     # La actividad de evaluar la cuenta de Instagram se carga sola
     token = r.json()["token"]
     casos = c.get("/api/casos", headers={"Authorization": f"Bearer {token}"}).json()
-    assert sorted(a["id"] for a in casos if not a["mejoraDe"]) == ["instagram-5-cuenta", "instagram-7-comunidad",
-                                                                    "instagram-8-cuenta-intermedia"]
-    assert len(casos) == 9 and not next(a for a in casos if a["id"] == "instagram-8-cuenta-intermedia")["publicado"]
+    assert sorted(a["id"] for a in casos if not a["mejoraDe"]) == ["instagram-5-cuenta", "instagram-7-comunidad"]
+    assert len(casos) == 8
 
     # Puede dar acceso a otra profesora; el alumnado no
     h = {"Authorization": f"Bearer {token}"}

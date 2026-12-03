@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api", tags=["actividades"])
 
 
 APARTADO_ENLACE = "Enlace de tu cuenta de Instagram"
-APARTADO_PUBLICACION = "Tu publicación"
+APARTADO_PUBLICACION = "Enlace de tu publicación de Instagram"
 
 
 def apartados(c: Caso) -> list[str]:

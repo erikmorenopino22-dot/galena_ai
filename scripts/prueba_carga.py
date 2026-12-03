@@ -9,12 +9,13 @@ Uso (con Galena abierta, en el propio servidor o desde otro equipo de la red):
 Opciones:
   --servidor URL     dirección de Galena (por defecto http://localhost:8000)
   --alumnos N        alumnado simulado a la vez (por defecto 25)
-  --consejos N       veces que cada uno pide consejo a Galena antes de entregar (por defecto 2)
   --pausa S          segundos de media entre una acción y otra, lo que tarda en escribir (por defecto 30)
-  --sin-valoracion   no pedir la valoración final (la parte que más carga la IA)
   --conservar        no borrar el grupo de prueba al terminar
-  --enlace URL       para la actividad de evaluar la cuenta: enlace de una cuenta profesional que
-                     usarán todos los alumnos simulados (necesita la conexión con Instagram)
+  --enlace URL       para «Evaluación de tu cuenta»: enlace de una cuenta pública que usarán todos
+                     los alumnos simulados (necesita la sesión de Instagram de Galena)
+  --publicacion URL  para «Responde a tu comunidad»: enlace de una publicación pública
+
+Las dos actividades leen Instagram, así que hace falta al menos uno de los dos enlaces.
 
 Crea un grupo temporal «Prueba de carga», lo usa con alumnado ficticio y al
 terminar lo borra con todas sus prácticas. Pide la contraseña del profesor
@@ -33,16 +34,8 @@ from pathlib import Path
 
 import httpx
 
-TEXTOS = [
-    "@farmacia_ejemplo",
-    "Farmacia Ejemplo | Dermocosmética y salud",
-    "Tu farmacia de barrio. Dermocosmética, nutrición y consejo farmacéutico. Calle Mayor 1, València. Tel. 960 000 000",
-    "Calle Mayor 1, València",
-    "960 000 000",
-]
-
 # Umbrales en segundos (percentil 90): (bien, aceptable)
-UMBRAL_CONSEJO = (15, 30)
+UMBRAL_SEGUIDOR = (15, 30)
 UMBRAL_VALORACION = (45, 90)
 
 
@@ -72,52 +65,36 @@ async def alumno(n, cliente, args, codigo, casos, medidas, errores, avance):
     except Exception as e:
         errores["entrar"].append(str(e))
         return
-    if sesion.get("tipo") == "cuenta":
-        textos = [args.enlace]
-    elif sesion.get("tipo") == "comunidad":
-        textos = ["¿Vas a la nieve? El sol de montaña quema más. Te enseñamos a aplicar el protector solar. "
-                  "[Reel: la farmacéutica lo aplica en la cara de una clienta]"]
-    else:
-        textos = [TEXTOS[i % len(TEXTOS)] for i in range(len(sesion["campos"]))]
-    for i in range(args.consejos):
-        await asyncio.sleep(args.pausa * random.uniform(0.5, 1.5))
-        try:
-            await peticion(cliente, "PUT", f"/sesiones/{sesion['id']}/entrega", tok, json={"textos": textos})
-            t = time.perf_counter()
-            await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/pista", tok)
-            medidas["consejo"].append(time.perf_counter() - t)
-        except Exception as e:
-            errores["consejo"].append(str(e))
-        avance["hechas"] += 1
+    await asyncio.sleep(args.pausa * random.uniform(0.5, 1.5))  # lo que tarda en copiar el enlace
     if sesion.get("tipo") == "comunidad":
-        # Publica y responde una vez a cada seguidor: cada paso es una respuesta de Galena.
+        # Galena lee la publicación y escribe el comentario; el alumno responde una vez.
         try:
-            await peticion(cliente, "PUT", f"/sesiones/{sesion['id']}/entrega", tok, json={"textos": textos})
+            await peticion(cliente, "PUT", f"/sesiones/{sesion['id']}/entrega", tok, json={"textos": [args.publicacion]})
             t = time.perf_counter()
-            hilo = (await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/publicar", tok))["hilo"]
-            medidas["consejo"].append(time.perf_counter() - t)
-            for i, _ in enumerate(hilo["comentarios"]):
-                await asyncio.sleep(args.pausa * random.uniform(0.5, 1.5))
-                t = time.perf_counter()
-                await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/responder", tok,
-                               json={"comentario": i, "texto": "¡Gracias por comentar! Pásate por la farmacia y te lo explicamos."})
-                medidas["consejo"].append(time.perf_counter() - t)
+            await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/publicar", tok)
+            medidas["seguidor"].append(time.perf_counter() - t)
+            await asyncio.sleep(args.pausa * random.uniform(0.5, 1.5))
+            t = time.perf_counter()
+            await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/responder", tok,
+                           json={"comentario": 0, "texto": "¡Gracias por preguntar! Pásate por la farmacia y te lo explicamos."})
+            medidas["seguidor"].append(time.perf_counter() - t)
         except Exception as e:
-            errores["consejo"].append(str(e))
-    elif not args.sin_valoracion:
-        await asyncio.sleep(args.pausa * random.uniform(0.5, 1.5))
+            errores["seguidor"].append(str(e))
+            return
+        avance["hechas"] += 2
+    else:
         try:
-            await peticion(cliente, "PUT", f"/sesiones/{sesion['id']}/entrega", tok, json={"textos": textos})
+            await peticion(cliente, "PUT", f"/sesiones/{sesion['id']}/entrega", tok, json={"textos": [args.enlace]})
         except Exception as e:
             errores["valoracion"].append(str(e))
-    if not args.sin_valoracion:
-        t = time.perf_counter()
-        try:
-            await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/terminar", tok)
-            medidas["valoracion"].append(time.perf_counter() - t)
-        except Exception as e:
-            errores["valoracion"].append(str(e))
-        avance["hechas"] += 1
+            return
+    t = time.perf_counter()
+    try:
+        await peticion(cliente, "POST", f"/sesiones/{sesion['id']}/terminar", tok)
+        medidas["valoracion"].append(time.perf_counter() - t)
+    except Exception as e:
+        errores["valoracion"].append(str(e))
+    avance["hechas"] += 1
 
 
 def percentil(valores, p):
@@ -155,24 +132,21 @@ async def principal(args, password):
 
         publicadas = [c for c in await peticion(cliente, "GET", "/casos", tp)
                       if c.get("publicado", True) and not c.get("mejoraDe")]  # las de mejora las propone Galena
-        escritas = [c["id"] for c in publicadas if c.get("tipo", "entrega") in ("entrega", "comunidad")]
-        if escritas:
-            casos = escritas
-        elif args.enlace:
-            casos = [c["id"] for c in publicadas]
-        else:
-            sys.exit("La única actividad es la de evaluar la cuenta de Instagram. Añade --enlace con el enlace de una "
-                     "cuenta profesional, por ejemplo: --enlace https://www.instagram.com/una_farmacia/")
+        casos = [c["id"] for c in publicadas
+                 if (c.get("tipo") == "cuenta" and args.enlace) or (c.get("tipo") == "comunidad" and args.publicacion)]
+        if not (args.enlace or args.publicacion):
+            sys.exit("Las actividades leen Instagram. Añade el enlace de una cuenta pública (--enlace "
+                     "https://www.instagram.com/una_farmacia/) y/o de una publicación (--publicacion "
+                     "https://www.instagram.com/p/XXXXXXXXXXX/).")
         if not casos:
             sys.exit("No hay casos publicados para practicar.")
         grupo = await peticion(cliente, "POST", "/grupos", tp,
                                json={"nombre": f"Prueba de carga {datetime.now():%d/%m %H:%M}"})
 
         medidas, errores, avance = defaultdict(list), defaultdict(list), {"hechas": 0}
-        total = args.alumnos * (args.consejos + (0 if args.sin_valoracion else 1))
-        print(f"\nSimulando {args.alumnos} alumnos que piden {args.consejos} consejos a Galena cada uno"
-              f"{'' if args.sin_valoracion else ' y la valoración final'}.")
-        print(f"Durará unos {int((args.consejos + 1) * args.pausa / 60) + 1} a {int((args.consejos + 1) * args.pausa * 1.5 / 60) + 3} minutos. No cierres esta ventana.\n")
+        total = sum(3 if "comunidad" in c else 1 for c in (casos[n % len(casos)] for n in range(1, args.alumnos + 1)))
+        print(f"\nSimulando {args.alumnos} alumnos que hacen una actividad a la vez y reciben la valoración de Galena.")
+        print(f"Durará unos {int(3 * args.pausa / 60) + 2} a {int(3 * args.pausa * 1.5 / 60) + 6} minutos. No cierres esta ventana.\n")
         inicio = time.perf_counter()
         tareas = [asyncio.create_task(alumno(n, cliente, args, grupo["codigo"], casos, medidas, errores, avance))
                   for n in range(1, args.alumnos + 1)]
@@ -192,13 +166,13 @@ async def principal(args, password):
 
     lineas = [f"Prueba de carga de Galena, {datetime.now():%d/%m/%Y %H:%M}",
               f"Servidor: {args.servidor}   IA: {estado['ia'].get('nombre', '?')} sobre {estado['ia'].get('base', '?')}",
-              f"Alumnado simulado: {args.alumnos}   Consejos por alumno: {args.consejos}   Pausa media: {args.pausa} s",
+              f"Alumnado simulado: {args.alumnos}   Pausa media: {args.pausa} s",
               f"Duración total: {duracion / 60:.1f} min", ""]
     peor = "BIEN"
     orden = ["BIEN", "ACEPTABLE", "SIN DATOS", "INSUFICIENTE"]
-    apartados = [("consejo", "Respuestas de Galena (consejos y seguidores)", UMBRAL_CONSEJO)]
-    if not args.sin_valoracion:
-        apartados.append(("valoracion", "Valoración final", UMBRAL_VALORACION))
+    apartados = [("valoracion", "Valoración de Galena", UMBRAL_VALORACION)]
+    if args.publicacion:
+        apartados.insert(0, ("seguidor", "Respuestas del seguidor (comunidad)", UMBRAL_SEGUIDOR))
     for clave, nombre, umbral in apartados:
         v = medidas[clave]
         fallos = len(errores[clave])
@@ -242,11 +216,10 @@ def main():
     p.add_argument("--servidor", default="http://localhost:8000")
     p.add_argument("--email", required=True, help="correo de una cuenta de profesor")
     p.add_argument("--alumnos", type=int, default=25)
-    p.add_argument("--consejos", type=int, default=2)
     p.add_argument("--pausa", type=float, default=30)
-    p.add_argument("--sin-valoracion", action="store_true")
     p.add_argument("--conservar", action="store_true")
     p.add_argument("--enlace", default=None)
+    p.add_argument("--publicacion", default=None)
     args = p.parse_args()
     password = os.environ.get("GALENA_PASSWORD") or getpass.getpass("Contraseña del profesor: ")
     resultado = asyncio.run(principal(args, password))

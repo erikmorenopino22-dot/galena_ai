@@ -1,6 +1,6 @@
 # Galena
 
-Aplicación para el ciclo de **Técnico en Farmacia y Parafarmacia** en la que el alumnado aprende a gestionar el Instagram de una farmacia. Cada alumno entrega por escrito su trabajo (perfil, publicaciones, estadísticas...) y **Galena**, la IA propia del centro, le da consejos antes de entregar y propone una valoración con la rúbrica del profesorado. La nota final siempre la pone la docente.
+Aplicación para el ciclo de **Técnico en Farmacia y Parafarmacia** en la que el alumnado aprende a gestionar el Instagram de una farmacia. El alumno entrega el enlace de su cuenta o de una publicación y **Galena**, la IA propia del centro, la lee de Instagram, mira sus imágenes y la puntúa con la rúbrica del profesorado (Sí/No por criterio, nota por bloques), o hace de seguidor con dudas al que el alumno tiene que responder. La nota final siempre la pone la docente, y puede descargar los resultados en Excel.
 
 Se instala en **un ordenador del centro** y se usa desde el navegador de cualquier equipo de la misma red. Tiene **IA propia**: se crea en ese ordenador sobre un modelo de pesos abiertos y se ejecuta con [Ollama](https://ollama.com), sin depender de ninguna IA comercial, sin internet, sin coste por uso y sin que las conversaciones salgan del centro. Se puede entrenar con las prácticas revisadas del centro ([ENTRENAR_IA.md](ENTRENAR_IA.md)). El alumnado entra con un **código de grupo, un alias y un PIN**, sin cuentas externas.
 
@@ -14,7 +14,9 @@ app/
   config.py          Configuración (lee el archivo .env)
   models.py          Tablas: profesores, grupos, alumnos, casos, sesiones
   ia_propia.py       Identidad y parámetros de la IA de Galena; la crea o actualiza en el equipo
-  llm.py             Uso de la IA (consejos y valoración) y versión simulada para pruebas
+  llm.py             Uso de la IA (valoración, seguidores, imágenes) y versión simulada para pruebas
+  valoracion.py      Convierte la respuesta de la IA en puntos (Sí/No) y calcula la nota por bloques
+  excel.py           Resultados en Excel al estilo de la grilla de evaluación
   routers/inicio.py  Estado, configuración inicial desde el navegador y alta de profesorado
   prompts.py         Todos los textos que se envían a la IA, en un solo sitio
   limites.py         Límite diario de mensajes y bloqueo tras intentos fallidos
@@ -61,7 +63,7 @@ Para que la IA aprenda el criterio del centro, `scripts/exportar_entrenamiento.p
 
 1. La profesora entra con su correo y contraseña y crea un **grupo** (por ejemplo, "1º Farmacia A"). Se genera un código de 6 caracteres.
 2. Comparte el código con la clase. Cada alumno entra con el código, un alias y un PIN que elige la primera vez. Si alguien olvida el PIN, la profesora lo cambia desde la pestaña Grupos.
-3. El alumnado rellena los apartados de cada actividad, puede pedir consejo a Galena y, al entregar, recibe su valoración orientativa.
+3. El alumnado pega el enlace de su cuenta o de su publicación y recibe su puntuación por bloques y los puntos a mejorar.
 4. La profesora revisa las entregas, ve la conversación completa y la propuesta de la IA, y pone la nota criterio por criterio con un comentario.
 5. Al acabar el curso, puede **cerrar el grupo** para que nadie más pueda entrar con ese código.
 
@@ -85,17 +87,21 @@ Una actividad puede ser de tipo `entrega` (el alumno escribe por apartados), `cu
 
 Es el método que usa Galena (`ajustes.instagram.modo`; la pantalla ya no ofrece la API de Meta, cuyo código se conserva en `app/instagram.py` y solo se usa si `modo` vale `meta`). `app/instagram_web.py` abre Chromium con Playwright (`launch_persistent_context` sobre `instagram_sesion/`, sin ventana), entra en `https://www.instagram.com/<usuario>/` con la sesión que una persona inició a mano con `scripts/conectar_instagram.py`, y recoge las respuestas JSON que carga la propia web (`graphql`, `api/v1`) y los `<script type="application/json">` del HTML. `extraer()` busca en ellas el perfil y las publicaciones (admite el formato GraphQL antiguo y el de la API v1), descarta duplicados y publicaciones de otras cuentas, y devuelve los mismos datos que la lectura con Meta, más la categoría. Descarga las imágenes de las `INSTAGRAM_IMAGENES` publicaciones más recientes (4 por defecto; la portada en vídeos), reducidas a 640 px y solo en memoria. Al entregar, Galena las mira por lotes de 2 (`describir_imagenes`, con el modelo gemma3, que admite imágenes) y la descripción se añade a la ficha; las imágenes no se guardan. Una lectura cada vez (cerrojo) y cada cuenta se reutiliza 30 minutos. Si Instagram redirige al inicio de sesión, la sesión se marca como caducada; si pide verificación (`/challenge`, `/checkpoint`), se detiene y avisa. Playwright y Pillow no son obligatorios: los instala `Conectar Instagram.bat` cuando se usa.
 
-## Evaluar una cuenta desde la pestaña Grupos
+## Rúbricas Sí/No, bloques y nota en Excel
 
-En *Grupos > Conexión con Instagram > Evaluar una cuenta*, la profesora pega un enlace y Galena lee la cuenta, mira sus imágenes y la valora con la rúbrica de cualquier actividad de cuenta (por defecto, «Evaluación de la cuenta de la farmacia (rúbrica intermedia)», 11 criterios y 21 puntos, oculta para el alumnado hasta que se publique). La ficha incluye cifras ya calculadas (`resumen_calculado`: publicaciones en 30 días, porcentaje de vídeos, media de interacción y tasa sobre seguidores, uso de hashtags y menciones), porque el modelo local se equivoca al hacer cuentas. `app/valoracion.py` reúne lo que comparten esta evaluación y la entrega del alumno.
+Cada criterio de la rúbrica (`{"id", "texto", "puntos", "seccion", "manual"}`) se cumple (Sí, todos sus puntos) o no (No, 0), como en la grilla de evaluación de Spain Skills. `seccion` agrupa los criterios en bloques; `manual` marca los que Galena no puede comprobar (las estadísticas de la cuenta): no se le piden a la IA, quedan pendientes y los valora la profesora. `valoracion.resumen()` calcula el total, el máximo, lo pendiente y los subtotales por bloque; sale en la API como `nota` (la de la profesora si ya ha revisado, si no la de Galena). La ficha de una cuenta incluye cifras ya calculadas (`resumen_calculado`: publicaciones en 30 días, porcentaje de vídeos, interacción, hashtags y menciones), porque el modelo local se equivoca al hacer cuentas.
+
+`GET /api/entregas/excel` (`app/excel.py`, con openpyxl) genera un Excel con una hoja «Resumen» (nota por bloques de cada entrega) y una hoja por entrega con la rúbrica: Sí/No, puntos y subtotales como fórmulas, para que la profesora pueda cambiar un Sí/No y se recalcule.
+
+Las actividades del centro se actualizan una sola vez en las bases de datos existentes (`ACTUALIZACIONES` en `routers/inicio.py`, versión guardada en `ajustes.actividades_version`).
 
 ## Actividad de comunidad: Galena hace de seguidores
 
-Tipo `comunidad`. El alumno escribe una publicación y la publica (`POST /publicar`): Galena, con salida JSON (`ESQUEMA_COMENTARIOS`), escribe 3 comentarios de seguidores inventados (una pregunta, una consulta de salud personal y una queja o un bulo, al azar), cada uno con un personaje. El alumno responde como la farmacia (`POST /responder`) y Galena contesta como ese seguidor (`ESQUEMA_REACCION`): da las gracias si la respuesta le resuelve o insiste si no, y si recibe consejo de salud por redes repregunta por su caso, para que el alumno vea el error. Cada conversación termina cuando el seguidor queda satisfecho o tras 3 respuestas. Para entregar hay que haber respondido a todos; Galena valora la publicación y las respuestas con la rúbrica. Todo se guarda en la práctica (`mensajes`, entrada `hilo`) y la profesora ve la conversación completa.
+Tipo `comunidad`. El alumno pega el enlace de una de sus publicaciones (`POST /publicar`): Galena la lee con el navegador (`instagram_web.leer_publicacion`), mira su imagen y, con salida JSON (`ESQUEMA_COMENTARIOS`), escribe el comentario de un seguidor inventado con dudas sobre ella. El alumno responde como la farmacia (`POST /responder`) y Galena contesta como ese seguidor (`ESQUEMA_REACCION`): da las gracias si la respuesta le resuelve o insiste si no, y si recibe consejo de salud por redes repregunta por su caso, para que el alumno vea el error. Cada conversación termina cuando el seguidor queda satisfecho o tras 3 respuestas. Para entregar hay que haber respondido; Galena valora las respuestas con la rúbrica. Todo se guarda en la práctica (`mensajes`, entrada `hilo`) y la profesora ve la conversación completa.
 
 ## Razonamiento de Galena y actividades de mejora
 
-Al valorar, Galena piensa cada criterio paso a paso antes de puntuar: qué ha mirado, qué ha encontrado, por qué merece esos puntos y un ejemplo concreto de mejora (campos `mirado`, `encontrado`, `razonamiento`, `puntos` y `mejora` de `ESQUEMA_VALORACION`, en ese orden para que el modelo razone antes de dar la cifra). El alumnado y el profesorado lo ven en «Cómo lo ha pensado Galena». El nivel se deduce siempre de los puntos.
+Al valorar, Galena piensa cada criterio paso a paso antes de decidir: qué ha mirado, qué ha encontrado, por qué se cumple o no y qué tiene que hacer para cumplirlo (campos `mirado`, `encontrado`, `razonamiento`, `cumple` y `mejora` de `ESQUEMA_VALORACION`, en ese orden para que el modelo razone antes de decidir). La profesora lo ve en «Cómo lo ha pensado Galena»; el alumno ve su puntuación y, en los criterios que no cumple, la mejora.
 
 Una actividad puede ser **de mejora** de otra (`casos.mejora_de` = `{"actividad", "criterios"}`). No aparece en la lista del alumnado: al entregar la actividad enlazada, Galena busca los criterios no logrados (sin contar los que no ha podido comprobar) y abre al alumno hasta 3 actividades de mejora que los trabajan, priorizando las que cubren más criterios fallidos. Cada una guarda por qué se propuso (lo que encontró Galena y su idea), se muestra al alumno y se tiene en cuenta al valorarla. Las de mejora no proponen otras. `seed/casos.json` trae 6 para la actividad de la cuenta; el profesorado puede editarlas o crear más desde el editor.
 
@@ -105,7 +111,7 @@ Con SQLite, `app/copias.py` hace una copia en caliente (API de backup de SQLite,
 
 ## Prueba de carga
 
-`python -m scripts.prueba_carga --email <profe>` simula N alumnos (`--alumnos`, 25 por defecto) que entran, rellenan una actividad, piden `--consejos` consejos con una pausa media de `--pausa` segundos y entregan, en un grupo temporal que se borra al terminar. Informa del percentil 50 y 90 de cada tipo de petición, con un veredicto según umbrales (consejo: 15 s / 30 s; valoración: 45 s / 90 s) y guarda el informe en un archivo.
+`python -m scripts.prueba_carga --email <profe> --enlace <cuenta> --publicacion <publicación>` simula N alumnos (`--alumnos`, 25 por defecto) que entran y hacen las actividades de Instagram con una pausa media de `--pausa` segundos, en un grupo temporal que se borra al terminar. Informa del percentil 50 y 90 de cada tipo de petición, con un veredicto según umbrales (respuestas del seguidor: 15 s / 30 s; valoración: 45 s / 90 s) y guarda el informe en un archivo.
 
 ## Límites
 
@@ -128,25 +134,21 @@ Con SQLite, `app/copias.py` hace una copia en caliente (API de backup de SQLite,
 | POST/PUT/DELETE | `/api/casos[/{id}]` | Profesorado | Crear, editar y borrar actividades |
 | POST | `/api/sesiones` | Alumnado | Empezar una práctica |
 | PUT | `/api/sesiones/{id}/entrega` | Alumnado | Guardar el borrador de la entrega |
-| POST | `/api/sesiones/{id}/pista` | Alumnado | Pedir una pista |
 | POST | `/api/sesiones/{id}/terminar` | Alumnado | Terminar y obtener la valoración de la IA |
 | GET | `/api/sesiones[/{id}]` | Ambos | Ver prácticas |
 | GET | `/api/entregas?estado=&grupo_id=` | Profesorado | Listar entregas de sus grupos |
 | PUT | `/api/sesiones/{id}/nota` | Profesorado | Poner la nota final |
 | DELETE | `/api/grupos/{id}` | Profesorado | Borrar un grupo cerrado con su alumnado y prácticas |
 | GET/PUT | `/api/instagram` | Profesorado | Ver y guardar la conexión con Instagram (se comprueba con Meta antes de guardar) |
-| POST | `/api/instagram/probar` | Profesorado | Leer una cuenta para ver qué datos obtiene Galena |
 | PUT | `/api/instagram/modo` | Profesorado | Elegir el método de lectura: `meta` o `navegador` |
-| GET | `/api/instagram/rubricas` | Profesorado | Rúbricas de las actividades de cuenta para el evaluador |
-| POST | `/api/instagram/evaluar` | Profesorado | Leer una cuenta, mirar sus imágenes y valorarla con una rúbrica (no se guarda) |
-| POST | `/api/sesiones/{id}/comprobar` | Alumnado | Leer su cuenta de Instagram (actividades de cuenta) |
-| POST | `/api/sesiones/{id}/publicar` | Alumnado | Publicar el post; Galena escribe los comentarios de los seguidores (actividades de comunidad) |
+| POST | `/api/sesiones/{id}/publicar` | Alumnado | Leer la publicación del enlace; Galena escribe el comentario de un seguidor con dudas (actividades de comunidad) |
+| GET | `/api/entregas/excel` | Profesorado | Descargar las entregas en Excel (rúbrica Sí/No y nota por bloques) |
 | POST | `/api/sesiones/{id}/responder` | Alumnado | Responder a un comentario; Galena contesta como ese seguidor |
 | POST | `/api/copias` | Profesorado | Hacer una copia de seguridad en el momento |
 
 ## Próximos pasos sugeridos
 
-- Mostrar el consejo de Galena mientras se escribe (streaming): con IA local es lo que más mejoraría la sensación de espera.
+- Mostrar las respuestas del seguidor mientras se escriben (streaming): con IA local es lo que más mejoraría la sensación de espera.
 - Empaquetar un instalador de Windows (.exe) que incluya Python, para no tener que instalarlo aparte.
 - Migraciones de base de datos con Alembic en lugar de `create_all`, antes de publicar versiones que cambien las tablas.
 - HTTPS en la red local para un uso amplio (ahora las contraseñas viajan sin cifrar por la wifi).

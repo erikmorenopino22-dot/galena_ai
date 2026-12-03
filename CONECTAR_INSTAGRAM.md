@@ -1,6 +1,6 @@
 # Conectar Galena con Instagram
 
-Las actividades de cuenta necesitan que Galena pueda leer las cuentas del alumnado. Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta de Instagram del centro, entra en el perfil público que entrega el alumno y recoge lo que se ve: el perfil, las últimas 12 publicaciones y las imágenes de las más recientes, que la IA de Galena mira en el propio ordenador. Las cuentas del alumnado tienen que ser **públicas**.
+Las dos actividades de Instagram necesitan que Galena pueda leer las cuentas y las publicaciones del alumnado. Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta de Instagram del centro, entra en el enlace que entrega el alumno y recoge lo que se ve: en una cuenta, el perfil, la foto de perfil, las últimas 12 publicaciones y las imágenes de las más recientes; en una publicación, su texto y su imagen. La IA de Galena mira las imágenes en el propio ordenador. Las cuentas del alumnado tienen que ser **públicas**.
 
 Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta de Instagram del centro, entra en el perfil público que entrega el alumno y recoge lo que se ve: el perfil, las últimas 12 publicaciones y las imágenes de las más recientes, que la IA de Galena mira en el propio ordenador.
 
@@ -10,7 +10,7 @@ Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta 
 2. En la carpeta de Galena, haz doble clic en **`Conectar Instagram.bat`**. La primera vez descarga el navegador (unos 150 MB).
 3. Se abre Instagram en una ventana. **Inicia sesión a mano** con la cuenta del centro y completa la verificación si la pide. Galena no ve ni guarda la contraseña: solo queda la sesión, en la carpeta `instagram_sesion` de ese ordenador (no la compartas ni la copies a otros sitios).
 4. Cuando veas la página de inicio de Instagram, vuelve a la ventana negra y escribe el nombre de esa cuenta.
-5. En Galena, pestaña **Grupos > Instagram**, prueba con **Evaluar una cuenta**.
+5. Para comprobarlo, entra como alumno de prueba en una actividad de Instagram y evalúa una cuenta. Si la sesión se cierra, en **Grupos** aparecerá el aviso «La sesión de Instagram de Galena está cerrada».
 
 **Si la sesión se cierra o caduca**, o Instagram pide verificar, el alumnado verá un aviso y en **Grupos > Instagram** aparecerá «La sesión de Instagram de Galena está cerrada». Vuelve a abrir `Conectar Instagram.bat`. Para borrar la sesión del ordenador: `.venv\Scripts\python -m scripts.conectar_instagram --desconectar`.
 
@@ -31,4 +31,4 @@ Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta 
 
 ## Privacidad
 
-Galena solo lee cuentas públicas, y solo cuando el alumno entrega el enlace, pulsa «Comprobar mi cuenta» o la profesora usa «Evaluar una cuenta». Las imágenes no se guardan, solo la descripción que hace Galena. Lo leído se guarda con la entrega, para que la profesora vea exactamente lo que se valoró, y se borra junto con la entrega al eliminar el grupo. Conviene incluir esta actividad en la información que se da al alumnado sobre el uso de Galena.
+Galena solo lee cuentas y publicaciones públicas, y solo cuando el alumno pulsa «Evaluar mi cuenta» o «Leer publicación». Las imágenes no se guardan, solo la descripción que hace Galena. Lo leído se guarda con la entrega, para que la profesora vea exactamente lo que se valoró, y se borra junto con la entrega al eliminar el grupo. Conviene incluir esta actividad en la información que se da al alumnado sobre el uso de Galena.

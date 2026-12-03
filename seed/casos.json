@@ -4,133 +4,163 @@
     "tipo": "cuenta",
     "titulo": "Evaluación de tu cuenta de Instagram",
     "modulo": "Instagram de la farmacia",
-    "situacion": "Entrega el enlace de la cuenta de Instagram de tu farmacia. Galena la leerá directamente de Instagram (el perfil y las últimas 12 publicaciones) y la valorará con la rúbrica.\n\nAntes de entregar, la cuenta tiene que ser pública y profesional (de empresa o de creador): en Instagram, ve a Configuración > Tipo de cuenta y herramientas. Pulsa «Comprobar mi cuenta» para ver qué datos lee Galena.",
+    "situacion": "Pega el enlace de la cuenta de Instagram de tu farmacia y pulsa «Evaluar mi cuenta». Galena la leerá de Instagram (el perfil, la foto de perfil y las últimas publicaciones), la puntuará con la rúbrica y te dirá qué puntos tienes que mejorar.\n\nLa cuenta tiene que ser pública. El bloque de estadísticas lo valora tu profesora, porque esos datos solo los ves tú.",
     "saludo": "",
-    "personaje": "Los datos se leen de Instagram: perfil (usuario, nombre, biografía, enlace, seguidores) y últimas 12 publicaciones (tipo, fecha, texto, me gusta y comentarios). Si se leen con el navegador, la ficha incluye además la categoría y lo que Galena ha visto en las imágenes de las publicaciones más recientes; de los vídeos solo se ve la portada. Handle comprensible: relacionado con la farmacia y sin números ni símbolos innecesarios. Publicar con regularidad: al menos 4 publicaciones en los 30 días anteriores a la fecha de hoy. Priorizar el vídeo: al menos la mitad de las últimas publicaciones son vídeos o reels. Ortografía: cualquier falta en los textos hace que ese criterio no esté logrado; cita la palabra. Menciones a marcas: cuentan las menciones con @ a cuentas de marcas de productos. Interacción: los textos invitan a comentar, preguntar o participar, y las publicaciones reciben comentarios.",
+    "personaje": "Los datos se leen de Instagram: perfil (usuario, nombre, biografía, enlace, categoría, seguidores), foto de perfil y últimas 12 publicaciones (tipo, fecha, texto, me gusta y comentarios). Galena mira la foto de perfil y las imágenes de las publicaciones más recientes; de los vídeos solo ve la portada. Handle comprensible: relacionado con la farmacia y sin números ni símbolos innecesarios. Biografía: tiene que nombrar servicios concretos, no solo «farmacia». Dirección y teléfono: se cumplen si aparecen en la biografía (no se ven los botones de contacto). Categoría: de salud, farmacia o belleza. Foto de perfil profesional: logotipo de la farmacia, la fachada o el equipo con bata, nítida. Bloque 2: valóralo con las publicaciones sobre dermocosmética (cremas, solares, cuidado de la piel…); si no hay ninguna, esos criterios no se cumplen. Marca visible: se lee la marca y el nombre del producto en la imagen o en el texto. Mención: la cuenta oficial de la marca con @. Ortografía: cualquier falta hace que no se cumpla; cita la palabra. Hashtags de marca: por ejemplo #LaRochePosay. Imagen experta: aparece personal con bata o un entorno de farmacia. Vídeo: al menos la mitad de las publicaciones recientes son vídeos o reels. Bloque 4: estilo único = colores, plantillas o tono reconocibles y coherentes; recursos = usa varios formatos (reels, carruseles…) o hay historias destacadas; comunidad = los textos invitan a comentar o preguntar y las publicaciones reciben comentarios.",
     "rubricaVisible": true,
     "rubrica": [
       {
         "id": "c1",
-        "texto": "El nombre de usuario (handle) es comprensible y está relacionado con la farmacia",
-        "puntos": 1
+        "texto": "Crear un handle comprensible para el perfil de la farmacia",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c2",
-        "texto": "El nombre del perfil incluye el nombre de la farmacia",
-        "puntos": 1
+        "texto": "Añadir el nombre de la farmacia en el nombre del perfil de Instagram",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c3",
-        "texto": "La biografía describe los servicios de la farmacia",
-        "puntos": 1
+        "texto": "Escribir una biografía donde se describan los servicios de la farmacia",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c4",
-        "texto": "La biografía incluye la dirección o el teléfono de la farmacia",
-        "puntos": 1
+        "texto": "Incluir la dirección física de la farmacia",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c5",
-        "texto": "Tiene un enlace a la web de la farmacia o a su página de Facebook",
-        "puntos": 1
+        "texto": "Incluir el teléfono de la farmacia",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c6",
-        "texto": "Publica con regularidad (al menos 4 publicaciones en el último mes)",
-        "puntos": 1
+        "texto": "Añadir un link a la web de la farmacia o la página de Facebook",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c7",
-        "texto": "Prioriza el vídeo: al menos la mitad de las últimas publicaciones son vídeos o reels",
-        "puntos": 1
+        "texto": "Hacer el perfil público",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c8",
-        "texto": "Los textos usan un lenguaje profesional pero cercano y no tienen faltas de ortografía",
-        "puntos": 1
+        "texto": "Incluir la categoría del perfil o profesión (salud/belleza)",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c9",
-        "texto": "Usa hashtags de las marcas y otros asociados al contenido",
-        "puntos": 1
+        "texto": "Incluir una foto de perfil profesional",
+        "puntos": 0.2778,
+        "seccion": "1. Pasos esenciales para una cuenta de Instagram"
       },
       {
         "id": "c10",
-        "texto": "Menciona las cuentas de Instagram de las marcas de los productos",
-        "puntos": 1
+        "texto": "Comprobar que cuando se habla de producto, se vea bien la marca y el nombre del producto",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
         "id": "c11",
-        "texto": "Mantiene viva la comunidad: invita a interactuar y recibe comentarios",
-        "puntos": 1
-      }
-    ]
-  },
-  {
-    "id": "instagram-8-cuenta-intermedia",
-    "tipo": "cuenta",
-    "publicado": false,
-    "titulo": "Evaluación de la cuenta de la farmacia (rúbrica intermedia)",
-    "modulo": "Instagram de la farmacia",
-    "situacion": "Entrega el enlace de la cuenta de Instagram de tu farmacia. Galena la leerá directamente de Instagram (el perfil y las últimas 12 publicaciones) y la valorará con la rúbrica.\n\nAntes de entregar, la cuenta tiene que ser pública y profesional (de empresa o de creador): en Instagram, ve a Configuración > Tipo de cuenta y herramientas. Pulsa «Comprobar mi cuenta» para ver qué datos lee Galena.",
-    "saludo": "",
-    "personaje": "Rúbrica de nivel intermedio: no basta con tener cada elemento, se valora que esté bien hecho. Usa los «Datos calculados por Galena» para frecuencia, formatos e interacción: no hagas tus propias cuentas. Cómo puntuar cada criterio: c1 (2): 2 si el @ y el nombre identifican claramente la farmacia (nombre o barrio, sin números ni símbolos innecesarios) y la categoría del perfil es de farmacia o salud; 1 si solo uno de los dos está bien. c2 (3): 1 punto por cada cosa que tenga la biografía: servicios concretos (no solo «farmacia»); dirección, barrio o teléfono; una llamada a la acción (pide cita, escríbenos por WhatsApp, ven a medir la tensión). c3 (1): enlace a la web, a WhatsApp, a reservas o a una página de enlaces de la farmacia. c4 (2): 2 si hay al menos 8 publicaciones en los últimos 30 días; 1 si hay entre 4 y 7; 0 si hay menos. c5 (2): 2 si al menos el 40 % son vídeos o reels y además hay algún carrusel; 1 si cumple solo una de las dos. c6 (2): solo con lo que Galena ha visto en las imágenes: 2 si en general son nítidas, bien iluminadas y con un estilo coherente (colores, plantillas, logotipo); 1 si es irregular. Si no hay descripciones de imágenes, 0 puntos y empieza «encontrado» con «No se puede comprobar:». c7 (3): 3 si más de la mitad de las publicaciones aportan valor (consejos de uso, prevención, explicar un servicio, educación sanitaria) y no solo venden; 2 si hay equilibrio; 1 si casi todo es promoción; 0 si no hay contenido de valor. c8 (2): 1 punto si los textos empiezan con una primera frase que engancha e incluyen llamadas a la acción; 1 punto si el tono es profesional y cercano y no hay faltas de ortografía (cualquier falta quita este punto: cita la palabra). c9 (1): la mayoría de las publicaciones llevan entre 3 y 10 hashtags relacionados (de marca, del tema y locales, como #Valencia) y mencionan con @ a las marcas cuando salen productos. c10 (2): 2 si la tasa de interacción es de al menos el 3 % o las publicaciones reciben comentarios y los textos invitan a participar; 1 si solo se cumple una parte; 0 si no hay interacción. c11 (1): no anuncia medicamentos que necesitan receta, no promete curar ni resultados garantizados, no muestra datos ni caras de pacientes sin permiso. Si no hay nada de eso, 1 punto.",
-    "rubricaVisible": true,
-    "rubrica": [
-      {
-        "id": "c1",
-        "texto": "Identidad: el @, el nombre y la categoría identifican claramente la farmacia",
-        "puntos": 2
+        "texto": "Comprobar que mencionamos la cuenta de Instagram nacional (internacional si no existiese la primera) de la marca del producto",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c2",
-        "texto": "Biografía completa: servicios concretos, ubicación o contacto y una llamada a la acción",
-        "puntos": 3
+        "id": "c12",
+        "texto": "Crear un contenido sencillo para el usuario y favorecer así su comprensión",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c3",
-        "texto": "Enlace útil en el perfil (web, WhatsApp, reservas o página de enlaces)",
-        "puntos": 1
+        "id": "c13",
+        "texto": "Para los «copies», utilizar siempre un lenguaje profesional pero cercano",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c4",
-        "texto": "Constancia: al menos 8 publicaciones en los últimos 30 días",
-        "puntos": 2
+        "id": "c14",
+        "texto": "No cometer faltas de ortografía",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c5",
-        "texto": "Variedad de formatos: al menos un 40 % de vídeos o reels, y carruseles",
-        "puntos": 2
+        "id": "c15",
+        "texto": "Utilizar los hashtags de las marcas",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c6",
-        "texto": "Calidad visual: imágenes nítidas, bien iluminadas y con un estilo de marca coherente",
-        "puntos": 2
+        "id": "c16",
+        "texto": "Utilizar otros hashtags asociados al contenido que compartamos",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c7",
-        "texto": "Contenido de valor: consejos y educación sanitaria, no solo promoción de productos",
-        "puntos": 3
+        "id": "c17",
+        "texto": "Transmitir una imagen experta (¡la bata blanca siempre ayuda!)",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c8",
-        "texto": "Textos: primera frase que engancha, llamada a la acción, tono profesional y cercano, sin faltas",
-        "puntos": 2
+        "id": "c18",
+        "texto": "Priorizar los contenidos de vídeo frente a las imágenes estáticas",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c9",
-        "texto": "Hashtags (de marca, del tema y locales) y menciones a las marcas",
-        "puntos": 1
+        "id": "c19",
+        "texto": "Explotar al máximo nuestra creatividad sin dejar de ser rigurosos",
+        "puntos": 0.25,
+        "seccion": "2. Pasos para un post sobre dermocosmética"
       },
       {
-        "id": "c10",
-        "texto": "Comunidad: buena interacción (al menos un 3 %) y textos que invitan a participar",
-        "puntos": 2
+        "id": "c20",
+        "texto": "Conocer el perfil demográfico de tus seguidores",
+        "puntos": 0.8333,
+        "seccion": "3. Leer las estadísticas correctamente",
+        "manual": true
       },
       {
-        "id": "c11",
-        "texto": "Ética y normativa: sin publicidad de medicamentos con receta, sin promesas de curación, respeta la privacidad",
-        "puntos": 1
+        "id": "c21",
+        "texto": "Conocer a cuántas cuentas has llegado recientemente",
+        "puntos": 0.8333,
+        "seccion": "3. Leer las estadísticas correctamente",
+        "manual": true
+      },
+      {
+        "id": "c22",
+        "texto": "Demostrar que sabes dónde mirar las estadísticas de las publicaciones",
+        "puntos": 0.8333,
+        "seccion": "3. Leer las estadísticas correctamente",
+        "manual": true
+      },
+      {
+        "id": "c23",
+        "texto": "Desarrollar un estilo único y personal de la farmacia",
+        "puntos": 0.8333,
+        "seccion": "4. Pasos para un perfil top de una farmacia (bonus)"
+      },
+      {
+        "id": "c24",
+        "texto": "Potenciar todos los recursos de Instagram (historias destacadas, distintos formatos, canal de difusión…)",
+        "puntos": 0.8333,
+        "seccion": "4. Pasos para un perfil top de una farmacia (bonus)"
+      },
+      {
+        "id": "c25",
+        "texto": "Atención especial a clientes o potenciales clientes: mantener viva la comunidad e invitarles a interactuar",
+        "puntos": 0.8333,
+        "seccion": "4. Pasos para un perfil top de una farmacia (bonus)"
       }
     ]
   },
@@ -139,45 +169,58 @@
     "tipo": "comunidad",
     "titulo": "Responde a tu comunidad",
     "modulo": "Instagram de la farmacia",
-    "situacion": "Escribe una publicación para el Instagram de tu farmacia y publícala. Galena hará de seguidores de la farmacia: vecinos que comentan, preguntan, se quejan o piden consejo. Respóndeles como lo haría la farmacia.\n\nCada seguidor te contestará según lo que le digas, como una persona real. Cuando hayas respondido a todos, entrega y Galena valorará cómo has atendido a tu comunidad.",
+    "situacion": "Pega el enlace de una de tus publicaciones de Instagram (la de un producto o un consejo de tu farmacia) y pulsa «Leer publicación». Galena la leerá y escribirá el comentario de un seguidor con dudas sobre ella. Respóndele como lo haría la farmacia: el seguidor te contestará según lo que le digas.\n\nCuando hayas resuelto sus dudas, entrega y Galena valorará cómo has atendido a tu comunidad.",
     "saludo": "",
-    "personaje": "Lo más importante de esta actividad es cómo responde el alumno, no la publicación. Ante una consulta de salud personal (medicación, embarazo, niños, síntomas), no debe dar consejo por redes: tiene que invitar a pasar por la farmacia o a hablar con el farmacéutico, con amabilidad. Si da una recomendación concreta para el caso de esa persona, el criterio de salud no está logrado aunque el consejo sea correcto. Ante una queja: agradecer, empatizar, no discutir y ofrecer una solución o seguir por mensaje privado. Ante un bulo: corregir con respeto y con información fiable, sin ridiculizar. Las respuestas deben ser rápidas de leer: frases cortas, tono cercano y profesional, tuteo o usted de forma coherente. Ortografía: cualquier falta en las respuestas o en la publicación hace que ese criterio no esté logrado; cita la palabra. Los medicamentos que necesitan receta no se pueden anunciar ni recomendar.",
+    "personaje": "Lo que se valora es cómo responde el alumno. Ante una consulta de salud personal (medicación, embarazo, niños, síntomas), no debe dar consejo por redes: tiene que invitar a pasar por la farmacia o a hablar con el farmacéutico, con amabilidad. La información sobre el producto tiene que ser correcta y coherente con la publicación. Respuestas cortas y claras, tono cercano y profesional. Ortografía: cualquier falta hace que ese criterio no se cumpla; cita la palabra. Los medicamentos que necesitan receta no se pueden anunciar ni recomendar.",
     "rubricaVisible": true,
     "rubrica": [
       {
         "id": "c1",
-        "texto": "La publicación es adecuada para una farmacia, engancha y aporta un beneficio o un consejo de uso",
-        "puntos": 1
+        "texto": "Responde a todas las dudas que plantea el seguidor",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c2",
-        "texto": "Responde a todos los comentarios con lo que cada persona pregunta o necesita",
-        "puntos": 1
+        "texto": "La información que da es correcta y coherente con la publicación (producto, modo de uso, precauciones)",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c3",
-        "texto": "Ante una consulta de salud personal, no aconseja por redes: invita a pasar por la farmacia o a hablar con el farmacéutico",
-        "puntos": 1
+        "texto": "Trata al seguidor con amabilidad: saluda, le da las gracias y usa un tono profesional pero cercano",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c4",
-        "texto": "Gestiona la queja o el bulo con respeto y empatía, sin discutir, y ofrece una solución o información fiable",
-        "puntos": 1
+        "texto": "Las respuestas son breves, claras y fáciles de entender",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c5",
-        "texto": "El tono es cercano y profesional, y las respuestas son breves y claras",
-        "puntos": 1
+        "texto": "No hay faltas de ortografía",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c6",
-        "texto": "Aprovecha las respuestas para invitar a participar, a seguir la cuenta o a visitar la farmacia",
-        "puntos": 1
+        "texto": "Ante una duda de salud personal, no aconseja por redes: invita a consultar en la farmacia",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       },
       {
         "id": "c7",
-        "texto": "No hay faltas de ortografía en la publicación ni en las respuestas",
-        "puntos": 1
+        "texto": "Invita a seguir la conversación o a visitar la farmacia (llamada a la acción)",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
+      },
+      {
+        "id": "c8",
+        "texto": "Cumple la normativa: no recomienda medicamentos con receta ni promete curar",
+        "puntos": 1.25,
+        "seccion": "Atención a la comunidad"
       }
     ]
   },
@@ -195,7 +238,9 @@
       "criterios": [
         "c3",
         "c4",
-        "c5"
+        "c5",
+        "c6",
+        "c8"
       ]
     },
     "rubrica": [
@@ -267,8 +312,8 @@
     "mejoraDe": {
       "actividad": "instagram-5-cuenta",
       "criterios": [
-        "c6",
-        "c7"
+        "c18",
+        "c24"
       ]
     },
     "rubrica": [
@@ -306,10 +351,12 @@
     "mejoraDe": {
       "actividad": "instagram-5-cuenta",
       "criterios": [
-        "c7",
-        "c8",
-        "c9",
-        "c10"
+        "c10",
+        "c11",
+        "c15",
+        "c16",
+        "c17",
+        "c18"
       ]
     },
     "rubrica": [
@@ -347,9 +394,11 @@
     "mejoraDe": {
       "actividad": "instagram-5-cuenta",
       "criterios": [
-        "c8",
-        "c9",
-        "c10"
+        "c12",
+        "c13",
+        "c14",
+        "c15",
+        "c16"
       ]
     },
     "rubrica": [
@@ -387,7 +436,7 @@
     "mejoraDe": {
       "actividad": "instagram-5-cuenta",
       "criterios": [
-        "c11"
+        "c25"
       ]
     },
     "rubrica": [

@@ -33,6 +33,8 @@ class CriterioRubrica(BaseModel):
     id: str = Field(min_length=1, max_length=40)
     texto: str = Field(min_length=1, max_length=400)
     puntos: float = Field(ge=0, le=100)
+    seccion: str = Field(default="", max_length=160)   # bloque de la rúbrica (p. ej. «1. Pasos esenciales…»)
+    manual: bool = False                                # lo valora solo la profesora (Galena no puede comprobarlo)
 
 
 class MejoraDe(BaseModel):
@@ -107,7 +109,7 @@ class SesionOut(BaseModel):
     tipo: str                   # "entrega", "cuenta" o "comunidad"
     campos: list[dict]          # [{"apartado", "texto"}] de la entrega
     cuenta: dict | None         # actividades de cuenta: lo último que Galena leyó de Instagram
-    consejos: list[str]         # consejos que ha pedido a Galena
+    nota: dict | None = None             # puntuación simplificada: total y por bloques
     mensajes: list[dict]        # solo prácticas antiguas del simulador de mostrador
     hilo: dict | None = None               # comunidad: la publicación y los comentarios de los seguidores
     propuesta: dict | None = None          # actividad de mejora: por qué la propuso Galena
@@ -130,6 +132,7 @@ class SesionResumen(BaseModel):
     puntos_ia: float | None
     puntos_profe: float | None
     puntos_max: float
+    nota: dict | None = None
     es_mejora: bool = False
     origen_titulo: str | None = None
     alias: str | None = None

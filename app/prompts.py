@@ -17,39 +17,26 @@ def _indicaciones(indicaciones: str) -> str:
     return f"\nIndicaciones del profesorado para esta actividad:\n{indicaciones.strip()}\n" if indicaciones.strip() else ""
 
 
-def pista(titulo: str, rubrica: list[dict], campos: list[dict], indicaciones: str, idioma: str,
-          tipo: str = "entrega") -> str:
-    criterios = "\n".join("- " + r["texto"] for r in rubrica)
-    que = {"cuenta": "Sus datos se han leído de su cuenta real de Instagram; solo sabes lo que aparece en la ficha. ",
-           "comunidad": "Ha publicado un post y está respondiendo, como la farmacia, a los comentarios de unos seguidores. "
-                        "Aconséjale sobre sus respuestas. "}.get(tipo, "")
-    return f"""Un alumno o alumna del ciclo de Técnico en Farmacia y Parafarmacia está preparando la actividad «{titulo}», sobre el Instagram de una farmacia, y te pide consejo ANTES de entregarla. {que}
-
-Dale como máximo 3 consejos breves y concretos, en una lista, sobre lo que más le conviene mejorar o completar según los criterios. Lenguaje muy claro y animador. No pongas nota ni puntos y no reescribas su trabajo por él: dile qué mejorar, no se lo hagas. Escribe en {IDIOMAS.get(idioma, "castellano")}.
-
-Criterios que se valorarán:
-{criterios}
-{_indicaciones(indicaciones)}
-Su trabajo hasta ahora:
-{entrega_texto(campos)}"""
-
-
 NORMAS_ENTREGA = """- Básate solo en lo que ha escrito el alumno. Si un apartado está en blanco o no menciona algo que pide un criterio, ese criterio no está logrado.
 - No puedes ver imágenes ni vídeos: valora lo que el alumno describe de ellos."""
 
-NORMAS_COMUNIDAD = """- El trabajo es una publicación del alumno y sus respuestas, como la farmacia, a los comentarios de unos seguidores simulados. Los seguidores no se valoran: valora solo lo que escribe el alumno.
-- Fíjate en cada respuesta: si contesta a lo que le preguntan, el tono, si da consejo de salud personal por redes (no debe: tiene que invitar a pasar por la farmacia o a hablar con el farmacéutico), cómo gestiona la queja o el bulo, y la ortografía.
-- Un comentario sin respuesta cuenta en contra en los criterios de respuesta."""
+NORMAS_COMUNIDAD = """- El trabajo son las respuestas del alumno, como la farmacia, al comentario de un seguidor simulado sobre una publicación real del alumno. El seguidor no se valora: valora solo lo que escribe el alumno.
+- La publicación aparece arriba para que sepas de qué se habla; no la valores, salvo para comprobar que la respuesta es coherente con ella.
+- Fíjate en cada respuesta: si resuelve las dudas que plantea el seguidor, si la información es correcta, el tono, la ortografía y si da consejo de salud personal por redes (no debe: tiene que invitar a pasar por la farmacia o a hablar con el farmacéutico).
+- Si el alumno no ha respondido, los criterios de respuesta no se cumplen."""
 
 NORMAS_CUENTA = """- El trabajo es la cuenta real de Instagram del alumno: sus datos se han leído automáticamente de Instagram y aparecen abajo. Básate solo en ellos.
-- Solo sabes lo que aparece en esos datos. Si incluyen «Lo que se ve en la imagen», es lo que Galena ha visto al mirar esa imagen: úsalo como evidencia. Lo que no aparece (los vídeos por dentro, la foto de perfil, los botones de contacto y, si no hay descripción, las imágenes) no lo has visto. Si un criterio solo se puede comprobar con eso, pon 0 puntos y empieza «encontrado» con «No se puede comprobar:», para que la profesora lo revise.
+- Solo sabes lo que aparece en esos datos. Si incluyen «Lo que se ve en la imagen», es lo que Galena ha visto al mirar esa imagen: úsalo como evidencia. Lo mismo con «Foto de perfil (la ha mirado Galena)». Lo que no aparece (los vídeos por dentro, los botones de contacto y, si no hay descripción, las imágenes) no lo has visto. Si un criterio solo se puede comprobar con eso, marca que no se cumple y empieza «encontrado» con «No se puede comprobar:», para que la profesora lo revise.
+- Si los datos se han podido leer, la cuenta es pública.
+- Los criterios sobre publicaciones (por ejemplo, de dermocosmética) se valoran con sus publicaciones recientes: se cumplen si las publicaciones sobre ese tema los cumplen. Si no hay ninguna publicación de ese tema, no se cumplen.
 - Fecha de hoy: {hoy}. Úsala para valorar la frecuencia de publicación."""
 
 
 def evaluacion(titulo: str, rubrica: list[dict], campos: list[dict], indicaciones: str, idioma: str,
                tipo: str = "entrega") -> str:
     from datetime import date
-    filas = "\n".join(f'{r["id"]} | {r["texto"]} | {r["puntos"]}' for r in rubrica)
+    filas = "\n".join(f'{r["id"]} | {r["texto"]}' + (f' | {r["seccion"]}' if r.get("seccion") else "")
+                      for r in rubrica if not r.get("manual"))
     normas = {"cuenta": NORMAS_CUENTA.format(hoy=date.today().isoformat()),
               "comunidad": NORMAS_COMUNIDAD}.get(tipo, NORMAS_ENTREGA)
     return f"""Ayudas a una profesora del ciclo de Técnico en Farmacia y Parafarmacia a revisar la actividad «{titulo}», sobre la gestión del Instagram de una farmacia. Valora el trabajo del alumno según la rúbrica.
@@ -61,11 +48,11 @@ Normas:
 Piensa cada criterio paso a paso, en este orden, ANTES de poner los puntos:
 1. «mirado»: qué parte del trabajo has revisado para este criterio (por ejemplo, «la biografía» o «las fechas de las 12 últimas publicaciones»).
 2. «encontrado»: qué hay exactamente. Cita el texto o da los datos (cuántas, cuáles, qué palabra está mal escrita). Si falta algo, dilo.
-3. «razonamiento»: compara lo encontrado con el criterio y explica por qué merece esos puntos y no más ni menos.
-4. «puntos»: entre 0 y el máximo del criterio, coherentes con el razonamiento.
-5. «mejora»: un ejemplo concreto de cómo mejorarlo, escrito para su farmacia (por ejemplo, una biografía reescrita o un hashtag que podría usar). Si ya está logrado, una idea para ir un paso más allá.
+3. «razonamiento»: compara lo encontrado con el criterio y explica si se cumple o no.
+4. «cumple»: true si el criterio se cumple (Sí) y false si no (No). No hay término medio: si se cumple solo a medias, es No.
+5. «mejora»: si no se cumple, qué tiene que hacer exactamente para cumplirlo, con un ejemplo concreto para su farmacia (una biografía reescrita, un hashtag que podría usar…). Si ya se cumple, una idea breve para ir un paso más allá.
 {_indicaciones(indicaciones)}
-Rúbrica (id | criterio | puntos máximos):
+Rúbrica (id | criterio | bloque). Cada criterio es Sí o No:
 {filas}
 
 Trabajo del alumno:
@@ -86,11 +73,11 @@ ESQUEMA_VALORACION = {
                     "id": {"type": "string", "description": "id del criterio de la rúbrica"},
                     "mirado": {"type": "string", "description": "qué parte del trabajo ha revisado"},
                     "encontrado": {"type": "string", "description": "qué hay exactamente, citado"},
-                    "razonamiento": {"type": "string", "description": "por qué merece esos puntos"},
-                    "puntos": {"type": "number", "description": "entre 0 y el máximo del criterio"},
+                    "razonamiento": {"type": "string", "description": "por qué se cumple o no"},
+                    "cumple": {"type": "boolean", "description": "true = Sí, false = No"},
                     "mejora": {"type": "string", "description": "un ejemplo concreto de cómo mejorarlo"},
                 },
-                "required": ["id", "mirado", "encontrado", "razonamiento", "puntos", "mejora"],
+                "required": ["id", "mirado", "encontrado", "razonamiento", "cumple", "mejora"],
             },
         },
         "fortalezas": {"type": "string", "description": "1-2 frases sobre lo que ha hecho bien"},
@@ -146,19 +133,31 @@ TIPOS_COMENTARIO = {
     "queja": "una queja o una crítica (precio, mala experiencia en la farmacia, que no lo tenían), algo molesta pero educada",
     "bulo": "una creencia falsa o un bulo sobre el producto o el tema, dicho con convicción",
     "elogio": "un comentario positivo que deja la puerta abierta a seguir la conversación",
+    "dudas": "una o dos dudas concretas sobre lo que se ve o se dice en la publicación (cómo se usa, para quién es, "
+             "cada cuánto, qué diferencia hay con otro producto, si le iría bien en su caso)",
 }
+
+
+def publicacion_texto(pub: dict) -> str:
+    """La publicación leída de Instagram, como texto para la IA."""
+    lineas = [f"Tipo: {pub.get('tipo', '')}. Fecha: {pub.get('fecha', '')}.",
+              f"Texto: {pub.get('texto') or '(sin texto)'}"]
+    if pub.get("imagen"):
+        lineas.append(f"Lo que se ve en la imagen{' (portada del vídeo)' if pub.get('tipo') in ('reel', 'vídeo') else ''}: "
+                      f"{pub['imagen']}")
+    return "\n".join(lineas)
 
 
 def comentarios(titulo: str, publicacion: str, indicaciones: str, idioma: str, tipos: list[str]) -> str:
     lista = "\n".join(f"{i + 1}. {t}: {TIPOS_COMENTARIO[t]}" for i, t in enumerate(tipos))
-    return f"""Estás preparando la actividad «{titulo}» del ciclo de Técnico en Farmacia y Parafarmacia. Un alumno ha publicado esta publicación en el Instagram de una farmacia de barrio. Tú escribes los comentarios de {len(tipos)} seguidores distintos, para que el alumno practique cómo responder como la farmacia.
+    return f"""Estás preparando la actividad «{titulo}» del ciclo de Técnico en Farmacia y Parafarmacia. Un alumno ha publicado esta publicación en el Instagram de una farmacia de barrio. Tú escribes {"el comentario de un seguidor" if len(tipos) == 1 else f"los comentarios de {len(tipos)} seguidores distintos"}, para que el alumno practique cómo responder como la farmacia.
 
 Publicación del alumno:
 \"\"\"
 {publicacion.strip()}
 \"\"\"
 {_indicaciones(indicaciones)}
-Escribe un comentario de cada tipo, en este orden:
+Escribe {"este comentario" if len(tipos) == 1 else "un comentario de cada tipo, en este orden"}:
 {lista}
 
 Normas:

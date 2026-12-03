@@ -51,7 +51,13 @@ def test_actividades_y_lo_que_ve_el_alumno(entorno):
     acts = {a["id"]: a for a in c.get("/api/casos", headers=auth(entorno["a"])).json()}
     assert set(acts) == {"instagram-5-cuenta", "instagram-7-comunidad", ACT}  # las 6 de mejora no salen en la lista: las propone Galena
     cuenta = acts["instagram-5-cuenta"]
-    assert cuenta["tipo"] == "cuenta" and len(cuenta["rubrica"]) == 11
+    assert cuenta["tipo"] == "cuenta" and len(cuenta["rubrica"]) == 25
+    # Rúbrica de Spain Skills: 4 bloques de 2,5 puntos; el de estadísticas lo valora la profesora
+    bloques = {}
+    for r in cuenta["rubrica"]:
+        bloques[r["seccion"]] = bloques.get(r["seccion"], 0) + r["puntos"]
+    assert len(bloques) == 4 and all(abs(v - 2.5) < 0.01 for v in bloques.values())
+    assert [r["id"] for r in cuenta["rubrica"] if r["manual"]] == ["c20", "c21", "c22"]
     assert "indicaciones" not in cuenta  # las indicaciones para Galena son solo del profesorado
     completas = {a["id"]: a for a in c.get("/api/casos", headers=auth(entorno["profe"])).json()}
     assert "Handle comprensible" in completas["instagram-5-cuenta"]["indicaciones"]
@@ -81,9 +87,9 @@ def test_flujo_completo(entorno):
     s = c.post("/api/sesiones", json={"caso_id": ACT, "idioma": "es"}, headers=h).json()
     assert len(s["campos"]) == 3 and all(x["texto"] == "" for x in s["campos"])
 
-    # Entrega vacía: ni consejo ni entrega
-    assert c.post(f"/api/sesiones/{s['id']}/pista", headers=h).status_code == 409
+    # Entrega vacía: no se puede entregar. Ya no existe «pedir consejo».
     assert c.post(f"/api/sesiones/{s['id']}/terminar", headers=h).status_code == 409
+    assert c.post(f"/api/sesiones/{s['id']}/pista", headers=h).status_code in (404, 405)
 
     # El borrador tiene que tener los mismos apartados
     assert c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["solo uno"]}, headers=h).status_code == 422
@@ -92,36 +98,58 @@ def test_flujo_completo(entorno):
     r = c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": textos}, headers=h).json()
     assert [x["texto"] for x in r["campos"]] == textos
 
-    r = c.post(f"/api/sesiones/{s['id']}/pista", headers=h).json()
-    assert r["pistas"] == 1 and len(r["consejos"]) == 1 and [x["texto"] for x in r["campos"]] == textos
-
     # Otro alumno no puede ver ni tocar esta entrega
     assert c.get(f"/api/sesiones/{s['id']}", headers=auth(entorno["b"])).status_code == 404
     assert c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["", "", ""]}, headers=auth(entorno["b"])).status_code == 404
 
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=h).json()
     assert fin["estado"] == "entregada"
-    assert len(fin["propuesta_ia"]["criterios"]) == 3
+    crit = fin["propuesta_ia"]["criterios"]
+    # Cada criterio es Sí (todos sus puntos) o No (0)
+    assert len(crit) == 3 and [x["cumple"] for x in crit] == [True, False, True]
+    assert [x["puntos"] for x in crit] == [1, 0, 1] and [x["nivel"] for x in crit] == ["logrado", "no_logrado", "logrado"]
+    assert fin["nota"]["total"] == 2 and fin["nota"]["maximo"] == 3 and fin["nota"]["de"] == "galena"
 
     # Entregada: ya no se puede cambiar
     assert c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["", "", ""]}, headers=h).status_code == 409
 
     lista = c.get("/api/entregas?estado=entregada", headers=auth(entorno["profe"])).json()
-    assert any(e["id"] == s["id"] and e["alias"] == "Lucía" and e["caso_id"] == ACT for e in lista)
+    assert any(e["id"] == s["id"] and e["alias"] == "Lucía" and e["caso_id"] == ACT and e["nota"]["total"] == 2 for e in lista)
 
     # Otro profesor no ve entregas de grupos ajenos
     to = c.post("/api/profe/login", json={"email": "otro@centro.es", "password": "contraseña-segura"}).json()["token"]
     assert c.get(f"/api/sesiones/{s['id']}", headers=auth(to)).status_code == 404
 
-    nota = c.put(f"/api/sesiones/{s['id']}/nota", json={"puntos": {"c1": 1, "c2": 99}, "comentario": "Bien"},
+    nota = c.put(f"/api/sesiones/{s['id']}/nota", json={"puntos": {"c1": 1, "c2": 99, "c3": 0.2}, "comentario": "Bien"},
                  headers=auth(entorno["profe"])).json()
     assert nota["estado"] == "revisada"
-    assert nota["evaluacion_profe"]["puntos"]["c2"] == 1  # se recorta al máximo
+    assert nota["evaluacion_profe"]["puntos"] == {"c1": 1, "c2": 1, "c3": 0}  # Sí o No: todos los puntos o ninguno
+    assert nota["nota"]["de"] == "profesora" and nota["nota"]["total"] == 2
     assert nota["campos"][0]["texto"].startswith("Soy Lucía")
 
     mias = c.get("/api/sesiones", headers=h).json()
     entregada = next(m for m in mias if m["id"] == s["id"])
     assert entregada["puntos_profe"] == 2 and entregada["puntos_max"] == 3
+
+    # Excel con el resumen y una hoja por entrega
+    import io
+    from openpyxl import load_workbook
+    r = c.get("/api/entregas/excel?estado=revisada", headers=auth(entorno["profe"]))
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"] and ".xlsx" in r.headers["content-disposition"]
+    wb = load_workbook(io.BytesIO(r.content))
+    assert wb.sheetnames[0] == "Resumen" and len(wb.sheetnames) == 2
+    hoja = wb[wb.sheetnames[1]]
+    valores = [[x.value for x in fila] for fila in hoja.iter_rows()]
+    filas = [f for f in valores if f[2] and str(f[2]).startswith("Criterio ")]
+    assert [f[1] for f in filas] == ["Sí", "Sí", "No"]          # lo que ha decidido la profesora
+    assert [f[4] for f in filas] == ["Sí", "No", "Sí"]          # lo que propuso Galena
+    assert filas[0][3].startswith('=IF(B') and filas[0][3].endswith(',1.0,0)')  # los puntos son fórmulas
+    assert hoja["C4"].value == "Lucía" and str(hoja["C7"].value).startswith("=SUM(")
+    resumen = wb["Resumen"]
+    assert resumen["A5"].value == "Lucía" and resumen["C5"].value == "Leer las estadísticas"
+    # Otro profesor no descarga entregas ajenas
+    vacio = load_workbook(io.BytesIO(c.get("/api/entregas/excel", headers=auth(to)).content))
+    assert vacio.sheetnames == ["Resumen"]
 
 
 def test_razonamiento_y_actividades_de_mejora(entorno):
@@ -143,11 +171,11 @@ def test_razonamiento_y_actividades_de_mejora(entorno):
     crit = fin["propuesta_ia"]["criterios"][0]
     # Galena explica paso a paso cómo ha puntuado
     assert crit["mirado"] and crit["encontrado"] and crit["razonamiento"] and crit["mejora"]
-    assert crit["nivel"] == "parcial" and crit["evidencia"] == crit["encontrado"]
-    # Todos los criterios están a medias: propone las dos actividades publicadas, la de más criterios primero
+    assert crit["nivel"] == "logrado" and crit["evidencia"] == crit["encontrado"]
+    # Solo falla el criterio 2: propone la actividad que lo trabaja, no la del criterio 3, que sí se cumple
     propuestas = fin["mejoras_propuestas"]
-    assert [p["titulo"] for p in propuestas] == ["Mejora de c1 y c2", "Mejora de c3"]
-    assert propuestas[0]["criterios"] == ["Criterio 1", "Criterio 2"] and propuestas[0]["estado"] == "en_curso"
+    assert [p["titulo"] for p in propuestas] == ["Mejora de c1 y c2"]
+    assert propuestas[0]["criterios"] == ["Criterio 2"] and propuestas[0]["estado"] == "en_curso"
 
     mias = {m["id"]: m for m in c.get("/api/sesiones", headers=h).json()}
     pm = mias[propuestas[0]["id"]]
@@ -218,8 +246,18 @@ def test_eliminar_grupo(entorno):
     assert c.get("/api/sesiones", headers=auth(entorno["a"])).status_code == 401
 
 
-def test_actividad_de_comunidad():
-    """El alumno publica, Galena hace de seguidores y él les responde; después se valora."""
+def test_actividad_de_comunidad(monkeypatch):
+    """El alumno da el enlace de su publicación, Galena la lee, escribe el comentario de un seguidor
+    con dudas y le contesta según lo que responda; después se valora."""
+    from app import instagram_web
+    leidas = []
+
+    def leer_falso(enlace):
+        leidas.append(enlace)
+        instagram_web.extraer_codigo(enlace)
+        return {"codigo": "ABC123", "usuario": "farmacia_iker", "tipo": "reel", "fecha": "2026-11-30",
+                "texto": "Protege tu piel en la nieve con @isdin_es #ISDIN", "enlace": enlace, "imagen_b64": "AAA"}
+    monkeypatch.setattr(instagram_web, "leer_publicacion", leer_falso)
     with SessionLocal() as db:
         db.add(Profesor(email="com@centro.es", nombre="Rosa", password_hash=hash_secreto("contraseña-segura")))
         db.commit()
@@ -227,35 +265,36 @@ def test_actividad_de_comunidad():
     g = c.post("/api/grupos", json={"nombre": "Comunidad"}, headers=auth(tp)).json()
     h = auth(c.post("/api/alumno/entrar", json={"codigo": g["codigo"], "alias": "Iker", "pin": "2468"}).json()["token"])
     s = c.post("/api/sesiones", json={"caso_id": "instagram-7-comunidad"}, headers=h).json()
-    assert s["tipo"] == "comunidad" and [x["apartado"] for x in s["campos"]] == ["Tu publicación"] and s["hilo"] is None
+    assert s["tipo"] == "comunidad" and [x["apartado"] for x in s["campos"]] == ["Enlace de tu publicación de Instagram"]
+    assert s["hilo"] is None and len(s["rubrica"]) == 8 and sum(r["puntos"] for r in s["rubrica"]) == 10
 
     assert c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 0, "texto": "hola"}, headers=h).status_code == 409
-    assert c.post(f"/api/sesiones/{s['id']}/publicar", headers=h).status_code == 409  # sin texto
-    post = "¿Vas a la nieve? 🏔️ El sol de montaña quema más. Reel: la farmacéutica enseña cómo aplicar el protector."
-    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": [post]}, headers=h)
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_iker/"]}, headers=h)
+    mal = c.post(f"/api/sesiones/{s['id']}/publicar", headers=h)  # es un perfil, no una publicación
+    assert mal.status_code == 400 and "publicación" in mal.json()["detail"]
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/reel/ABC123/?igsh=xyz"]}, headers=h)
     r = c.post(f"/api/sesiones/{s['id']}/publicar", headers=h).json()
-    coms = r["hilo"]["comentarios"]
-    assert len(coms) == 3 and [x["tipo"] for x in coms][:2] == ["pregunta", "salud"] and coms[2]["tipo"] in ("queja", "bulo")
-    # Ya publicada: no se puede cambiar ni volver a publicar, ni entregar sin responder a todos
+    pub, coms = r["hilo"]["publicacion"], r["hilo"]["comentarios"]
+    assert pub["texto"].startswith("Protege") and "Descripción simulada" in pub["imagen"] and "imagen_b64" not in pub
+    assert len(coms) == 1 and coms[0]["tipo"] == "dudas"
+    # Ya leída: no se puede cambiar el enlace ni volver a leer, ni entregar sin responder
     assert c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["otra"]}, headers=h).status_code == 409
     assert c.post(f"/api/sesiones/{s['id']}/publicar", headers=h).status_code == 409
     fallo = c.post(f"/api/sesiones/{s['id']}/terminar", headers=h)
     assert fallo.status_code == 409 and "@" + coms[0]["usuario"] in fallo.json()["detail"]
 
-    # El seguidor contesta. Si le invitan a pasar por la farmacia, la conversación termina
-    r = c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 1, "texto": "Mejor pasa por la farmacia y lo vemos"}, headers=h).json()
-    c1 = r["hilo"]["comentarios"][1]
-    assert [x["de"] for x in c1["respuestas"]] == ["farmacia", "seguidor"] and c1["cerrado"]
-    assert c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 1, "texto": "otra"}, headers=h).status_code == 409
-    # Si no, el seguidor insiste; como mucho 3 respuestas por comentario
-    for _ in range(3):
-        r = c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 0, "texto": "Sí, lo tenemos"}, headers=h).json()
-    assert r["hilo"]["comentarios"][0]["cerrado"] and not r["hilo"]["comentarios"][0]["resuelto"]
+    # Si la respuesta no le convence, el seguidor insiste; si le invitan a pasar por la farmacia, queda satisfecho
+    r = c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 0, "texto": "Sí, lo tenemos"}, headers=h).json()
+    assert not r["hilo"]["comentarios"][0]["cerrado"]
+    r = c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 0, "texto": "Para tu caso, mejor pasa por la farmacia"}, headers=h).json()
+    com = r["hilo"]["comentarios"][0]
+    assert [x["de"] for x in com["respuestas"]] == ["farmacia", "seguidor", "farmacia", "seguidor"] and com["cerrado"] and com["resuelto"]
+    assert c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 0, "texto": "otra"}, headers=h).status_code == 409
     assert c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 9, "texto": "x"}, headers=h).status_code == 404
-    c.post(f"/api/sesiones/{s['id']}/responder", json={"comentario": 2, "texto": "Gracias por decírnoslo"}, headers=h)
 
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=h).json()
-    assert fin["estado"] == "entregada" and len(fin["propuesta_ia"]["criterios"]) == 7
+    assert fin["estado"] == "entregada" and len(fin["propuesta_ia"]["criterios"]) == 8 and fin["nota"]["maximo"] == 10
+    assert leidas[-1] == "https://www.instagram.com/reel/ABC123/?igsh=xyz" and len(leidas) == 2
     # La profesora ve la conversación completa
     v = c.get(f"/api/sesiones/{s['id']}", headers=auth(tp)).json()
-    assert v["hilo"]["comentarios"][1]["respuestas"][0]["t"].startswith("Mejor pasa")
+    assert v["hilo"]["comentarios"][0]["respuestas"][2]["t"].startswith("Para tu caso")

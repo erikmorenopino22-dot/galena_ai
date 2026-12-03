@@ -20,6 +20,7 @@ import base64
 import importlib.util
 import io
 import json
+import re
 import threading
 import time
 from datetime import datetime, timezone
@@ -177,6 +178,9 @@ def extraer(respuestas: list, usuario: str) -> dict:
         "seguidores": _cuenta(perfil, "follower_count", "edge_followed_by"),
         "seguidos": _cuenta(perfil, "following_count", "edge_follow"),
         "publicaciones_total": _cuenta(perfil, "media_count", "edge_owner_to_timeline_media"),
+        "destacadas": _cuenta(perfil, "highlight_reel_count"),
+        "_foto_perfil": perfil.get("profile_pic_url_hd") or (perfil.get("hd_profile_pic_url_info") or {}).get("url")
+                        or perfil.get("profile_pic_url") or "",
         "privada": bool(perfil.get("is_private")),
         "profesional": perfil.get("is_professional_account", perfil.get("is_business_account")),
         "publicaciones": lista[:PUBLICACIONES],
@@ -206,6 +210,14 @@ def _reducir(contenido: bytes, lado: int = 640) -> str | None:
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=80)
         return base64.b64encode(buf.getvalue()).decode()
+    except Exception:
+        return None
+
+
+def _descargar(ctx, url: str) -> str | None:
+    try:
+        r = ctx.request.get(url, timeout=15000)
+        return _reducir(r.body()) if r.ok else None
     except Exception:
         return None
 
@@ -297,15 +309,16 @@ def _leer(ctx, usuario: str, n_imagenes: int) -> dict:
     if datos["privada"] and not datos["publicaciones"]:
         raise ErrorInstagram(f"La cuenta @{usuario} es privada. Tiene que ser pública para que Galena pueda valorarla.")
 
-    # Imágenes de las publicaciones más recientes (la portada en los reels y vídeos).
+    # La foto de perfil y las imágenes de las publicaciones más recientes (la portada en los reels y vídeos).
     imagenes = []
+    foto = datos.pop("_foto_perfil", "")
+    if foto and n_imagenes:
+        b64 = _descargar(ctx, foto)
+        if b64:
+            imagenes.append({"publicacion": -1, "b64": b64})  # -1 = foto de perfil
     for i, pub in enumerate(datos["publicaciones"][:n_imagenes]):
         for url in pub["_imagenes"][:1]:
-            try:
-                r = ctx.request.get(url, timeout=15000)
-                b64 = _reducir(r.body()) if r.ok else None
-            except Exception:
-                b64 = None
+            b64 = _descargar(ctx, url)
             if b64:
                 imagenes.append({"publicacion": i, "b64": b64})
     for pub in datos["publicaciones"]:
@@ -313,5 +326,104 @@ def _leer(ctx, usuario: str, n_imagenes: int) -> dict:
         pub.pop("_orden", None)
     datos["imagenes_b64"] = imagenes
     datos["metodo"] = "navegador"
+    datos["leida"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
+    return datos
+
+
+# ---------- una publicación concreta (actividad de comunidad) ----------
+
+def extraer_codigo(enlace: str) -> str:
+    """Código de una publicación a partir de su enlace (instagram.com/p/…, /reel/… o /tv/…)."""
+    m = re.search(r"instagram\.com/(?:[\w.]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]{2,60})", (enlace or "").strip())
+    if not m:
+        raise ErrorInstagram("Ese enlace no parece de una publicación de Instagram. Abre la publicación, pulsa los tres puntos "
+                             "(…) > «Copiar enlace» y pégalo aquí.")
+    return m.group(1)
+
+
+def extraer_publicacion(respuestas: list, codigo: str) -> dict:
+    """Busca la publicación `codigo` en las respuestas JSON que cargó la web."""
+    datos: dict = {}
+    for r in respuestas:
+        for d in _recorrer(r):
+            if (d.get("code") or d.get("shortcode")) == codigo and (d.get("taken_at") or d.get("taken_at_timestamp")):
+                datos.update({k: v for k, v in d.items() if v not in (None, "", [], {})})
+    if not datos:
+        return {}
+    fecha = datos.get("taken_at") or datos.get("taken_at_timestamp")
+    return {"codigo": codigo, "usuario": _dueno(datos), "tipo": _tipo(datos), "texto": _texto(datos),
+            "fecha": datetime.fromtimestamp(fecha, timezone.utc).date().isoformat(),
+            "me_gusta": _cuenta(datos, "like_count", "edge_liked_by", "edge_media_preview_like"),
+            "comentarios": _cuenta(datos, "comment_count", "edge_media_to_comment", "edge_media_preview_comment"),
+            "enlace": f"https://www.instagram.com/p/{codigo}/", "_imagen": _imagen(datos)}
+
+
+def leer_publicacion(enlace: str) -> dict:
+    """Lee una publicación pública: texto, tipo, fecha y su imagen (en «imagen_b64», solo en memoria)."""
+    codigo = extraer_codigo(enlace)
+    guardada = _cache.get("p:" + codigo)
+    if guardada and time.time() - guardada[0] < REUTILIZAR_SEGUNDOS:
+        return guardada[1]
+    if not sesion() or not playwright_instalado():
+        raise ErrorInstagram("Galena todavía no está conectada con Instagram. Avisa a tu profesora: tiene que abrir "
+                             "«Conectar Instagram» en el ordenador de Galena.")
+    from playwright.sync_api import Error as ErrorPW
+    from playwright.sync_api import sync_playwright
+    with _cerrojo:
+        try:
+            with sync_playwright() as p:
+                ctx = p.chromium.launch_persistent_context(
+                    str(CARPETA), headless=True, locale="es-ES", viewport={"width": 1280, "height": 900})
+                try:
+                    datos = _leer_publicacion(ctx, codigo)
+                finally:
+                    ctx.close()
+        except ErrorInstagram:
+            raise
+        except ErrorPW as e:
+            if "net::" in str(e):
+                raise ErrorInstagram("No hay conexión con Instagram desde el ordenador de Galena. Comprueba que tiene internet.") from e
+            raise ErrorInstagram("Galena no ha podido abrir Instagram. Inténtalo otra vez dentro de un momento.") from e
+    _cache["p:" + codigo] = (time.time(), datos)
+    return datos
+
+
+def _leer_publicacion(ctx, codigo: str) -> dict:
+    respuestas: list = []
+
+    def al_responder(r):
+        tipo = r.headers.get("content-type") or ""
+        if ("graphql" in r.url or "/api/v1/" in r.url) and ("json" in tipo or "javascript" in tipo):
+            try:
+                respuestas.append(r.json())
+            except Exception:
+                pass
+
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    page.on("response", al_responder)
+    page.goto(f"{BASE}/p/{codigo}/", wait_until="domcontentloaded", timeout=30000)
+    datos: dict = {}
+    limite = time.time() + ESPERA_DATOS
+    while time.time() < limite:
+        url = page.url
+        if "/accounts/login" in url:
+            marcar_caducada()
+            raise ErrorInstagram("La sesión de Instagram del centro ha caducado. Avisa a tu profesora: tiene que volver a abrir "
+                                 "«Conectar Instagram» en el ordenador de Galena.")
+        if "/challenge" in url or "/checkpoint" in url or "/suspended" in url:
+            raise ErrorInstagram("Instagram pide verificar la cuenta del centro y Galena se ha detenido. Avisa a tu profesora: "
+                                 "tiene que abrir «Conectar Instagram» y completar la verificación.")
+        datos = extraer_publicacion(respuestas + _jsons_de_la_pagina(page), codigo)
+        if datos:
+            break
+        page.wait_for_timeout(700)
+    if not datos:
+        texto = (page.inner_text("body") or "").lower() if page.query_selector("body") else ""
+        if "no está disponible" in texto or "isn't available" in texto:
+            raise ErrorInstagram("Esa publicación no existe o es de una cuenta privada. Revisa el enlace.")
+        raise ErrorInstagram("No se ha podido leer la publicación. Puede que Instagram esté limitando las consultas: "
+                             "espera unos minutos y vuelve a intentarlo.")
+    url = datos.pop("_imagen", "")
+    datos["imagen_b64"] = _descargar(ctx, url) if url else None
     datos["leida"] = datetime.now(timezone.utc).isoformat(timespec="minutes")
     return datos

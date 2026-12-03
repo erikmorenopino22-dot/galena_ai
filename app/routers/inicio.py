@@ -70,7 +70,8 @@ def preparar() -> None:
 
 # Actividades de versiones anteriores que ya no se usan: al arrancar se retiran una vez.
 RETIRADAS = ["instagram-1-perfil", "instagram-2-post-dermocosmetica", "instagram-3-estadisticas", "instagram-4-perfil-top",
-             "instagram-6-publicacion"]  # sustituida por la de comunidad, en la que Galena hace de seguidores
+             "instagram-6-publicacion",        # sustituida por la de comunidad
+             "instagram-8-cuenta-intermedia"]  # la rúbrica de la cuenta pasó a ser la de Spain Skills
 
 
 def retirar_actividades(db: Session) -> None:
@@ -99,16 +100,28 @@ def retirar_actividades(db: Session) -> None:
     db.commit()
 
 
-# Indicaciones de la actividad de cuenta: con la lectura por navegador, Galena ya ve las imágenes.
-# Se actualiza el principio del texto solo si la profesora no lo ha cambiado.
-_CUENTA_ANTES = 'Los datos se leen de Instagram con la API oficial: perfil (usuario, nombre, biografía, enlace, seguidores) y últimas 12 publicaciones (tipo, fecha, texto, me gusta y comentarios). No se ven las imágenes, los vídeos, la foto de perfil, la categoría ni los botones de contacto. '
-_CUENTA_AHORA = 'Los datos se leen de Instagram: perfil (usuario, nombre, biografía, enlace, seguidores) y últimas 12 publicaciones (tipo, fecha, texto, me gusta y comentarios). Si se leen con el navegador, la ficha incluye además la categoría y lo que Galena ha visto en las imágenes de las publicaciones más recientes; de los vídeos solo se ve la portada. '
+# Cambios en las actividades del centro que se aplican una sola vez a las bases de datos que ya existen.
+# Versión 2: rúbrica de Spain Skills (25 criterios Sí/No en 4 bloques) para la cuenta, la nueva
+# actividad de comunidad con el enlace de una publicación, y las actividades de mejora enlazadas
+# a los criterios nuevos.
+ACTUALIZACIONES = {2: ["instagram-5-cuenta", "instagram-7-comunidad", "instagram-mejora-biografia", "instagram-mejora-nombre",
+                       "instagram-mejora-calendario", "instagram-mejora-reel", "instagram-mejora-texto",
+                       "instagram-mejora-comunidad"]}
 
 
-def _actualizar_indicaciones_cuenta(db: Session) -> None:
-    c = db.get(Caso, "instagram-5-cuenta")
-    if c and (c.personaje or "").startswith(_CUENTA_ANTES):
-        c.personaje = _CUENTA_AHORA + c.personaje[len(_CUENTA_ANTES):]
+def _actualizar_actividades(db: Session, datos: list[dict]) -> None:
+    registro = db.get(Ajuste, "actividades_version")
+    actual = registro.valor.get("v", 1) if registro else 1
+    semilla = {d["id"]: d for d in datos}
+    for version in sorted(v for v in ACTUALIZACIONES if v > actual):
+        for caso_id in ACTUALIZACIONES[version]:
+            c, d = db.get(Caso, caso_id), semilla.get(caso_id)
+            if not c or not d:
+                continue
+            nuevo = _actividad(d)
+            for campo in ("titulo", "modulo", "situacion", "personaje", "saludo", "rubrica", "rubrica_visible", "tipo", "mejora_de"):
+                setattr(c, campo, getattr(nuevo, campo))
+    db.merge(Ajuste(clave="actividades_version", valor={"v": max(ACTUALIZACIONES)}))
 
 
 def cargar_actividades(db: Session) -> None:
@@ -129,7 +142,7 @@ def cargar_actividades(db: Session) -> None:
             if d["id"] not in ya and not db.get(Caso, d["id"]):
                 db.add(_actividad(d))
         db.merge(Ajuste(clave="actividades_cargadas", valor={"ids": sorted(ya | {d["id"] for d in datos})}))
-        _actualizar_indicaciones_cuenta(db)
+        _actualizar_actividades(db, datos)
         db.commit()
         return
     for antiguo in db.scalars(select(Caso)).all():
@@ -140,6 +153,7 @@ def cargar_actividades(db: Session) -> None:
     for d in datos:
         db.add(_actividad(d))
     db.merge(Ajuste(clave="actividades_cargadas", valor={"ids": [d["id"] for d in datos]}))
+    db.merge(Ajuste(clave="actividades_version", valor={"v": max(ACTUALIZACIONES)}))
     db.commit()
 
 

@@ -217,6 +217,8 @@ def ficha(datos: dict) -> str:
         f"Biografía: {datos['biografia'] or '(vacía)'}",
         f"Enlace en el perfil: {datos['web'] or '(ninguno)'}",
         *([f"Categoría del perfil: {datos['categoria']}"] if datos.get("categoria") else []),
+        *([f"Foto de perfil (la ha mirado Galena): {datos['foto_perfil']}"] if datos.get("foto_perfil") else []),
+        *([f"Historias destacadas: {datos['destacadas']}"] if datos.get("destacadas") is not None else []),
         f"Seguidores: {n(datos['seguidores'])} · Seguidos: {n(datos['seguidos'])} · Publicaciones en total: {n(datos['publicaciones_total'])}",
         "",
     ]

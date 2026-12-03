@@ -45,8 +45,8 @@ function cajaActividad(c, ...contenido) {
 }
 
 const fecha = t => t ? new Date(t).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" }) : "";
-const fmt = n => n == null ? "–" : (Math.round(n * 10) / 10).toString().replace(".", ",");
-const NIVEL = { logrado: "Logrado", parcial: "En parte", no_logrado: "No logrado" };
+const fmt = n => n == null ? "–" : (Math.round(n * 100) / 100).toString().replace(".", ",");
+const NIVEL = { logrado: "Sí", parcial: "En parte", no_logrado: "No", pendiente: "Lo valora la profesora", revisado: "" };
 const ESTADO = { en_curso: "En curso", entregada: "Pendiente de revisar", revisada: "Revisada" };
 function aviso(msg, tipo) {
   const box = $("#avisoGlobal"); box.innerHTML = "";
@@ -134,7 +134,7 @@ async function cargarTab() {
     if (S.tab === "practicar" || S.tab === "casos") S.casos = await api("GET", "/casos");
     if (S.tab === "mis" || S.tab === "practicar") S.mis = await api("GET", "/sesiones");
     if (S.tab === "grupos" || S.tab === "entregas") S.grupos = await api("GET", "/grupos");
-    if (S.tab === "grupos") { S.estado = await api("GET", "/estado"); S.profesores = await api("GET", "/profesores"); S.instagram = await api("GET", "/instagram"); S.rubricasIG = await api("GET", "/instagram/rubricas"); }
+    if (S.tab === "grupos") { S.estado = await api("GET", "/estado"); S.profesores = await api("GET", "/profesores"); S.instagram = await api("GET", "/instagram"); }
     if (S.tab === "entregas") await cargarEntregas();
   } catch (e) { aviso(e.message, "error"); }
   render();
@@ -248,40 +248,38 @@ function programarGuardado() { sucio = true; clearTimeout(temporizador); lineaEs
 
 async function accionIA(tipo) {
   const s = S.sesion; if (!s || S.ocupado) return;
+  const linea = msg => { const l = $("#estadoLinea"); if (l) { l.textContent = msg; l.classList.add("error"); } };
   if (!s.campos.some(c => c.texto.trim())) {
-    aviso(s.tipo === "cuenta" ? "Pega primero el enlace de tu cuenta de Instagram." : s.tipo === "comunidad" ? "Escribe primero tu publicación." : "Escribe algo en algún apartado antes de " + (tipo === "pista" ? "pedir consejo." : "entregar."), "error"); return;
+    const msg = s.tipo === "cuenta" ? "Pega primero el enlace de tu cuenta de Instagram." : s.tipo === "comunidad" ? "Pega primero el enlace de tu publicación." : "Escribe algo en algún apartado antes de entregar.";
+    aviso(msg, "error"); linea(msg); return;
   }
   if (!(await guardarBorrador())) return;
   S.ocupado = true; S.tipoEspera = tipo; aviso(""); render();
   try {
     S.sesion = await api("POST", `/sesiones/${s.id}/${tipo}`);
     S.ocupado = false; render();
-    if (tipo === "pista") { const ult = S.sesion.consejos[S.sesion.consejos.length - 1]; if (prefs.voz && ult) leer(ult); }
     if (tipo === "publicar") $(".titulo-com")?.scrollIntoView({ behavior: "smooth" });
-    else if (tipo !== "comprobar") window.scrollTo({ top: 0, behavior: "smooth" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     S.ocupado = false; render(); aviso(e.message, "error");
-    // El aviso de arriba puede quedar fuera de la vista: se repite junto a los botones.
-    const l = $("#estadoLinea"); if (l) { l.textContent = e.message; l.classList.add("error"); }
+    linea(e.message);  // el aviso de arriba puede quedar fuera de la vista: se repite junto a los botones
   }
 }
 
-function bloqueConsejos(consejos, abierto) {
-  if (!consejos.length) return null;
-  const ult = consejos[consejos.length - 1];
-  return el("div", { class: "consejo" },
-    el("h3", {}, "Consejo de Galena"),
-    el("p", { class: "lectura" }, ult),
-    hayVoz ? el("button", { class: "btn small quiet", onclick: () => leer(ult) }, "🔊 Escuchar") : null,
-    consejos.length > 1 ? el("details", { open: abierto || null }, el("summary", {}, `Consejos anteriores (${consejos.length - 1})`),
-      consejos.slice(0, -1).reverse().map(t => el("p", { class: "lectura anterior" }, t))) : null);
-}
 function bloqueRubrica(s, abierta) {
   if (!s.rubrica.length) return null;
   return el("details", { class: "rubrica-alumno", open: abierta || null }, el("summary", {}, "Qué se valora en esta actividad"),
     el("ul", {}, s.rubrica.map(r => el("li", {}, `${r.texto} (${fmt(r.puntos)} p.)`))));
 }
 
+function campoEnlace(s, ayuda, ejemplo) {
+  const c = s.campos[0];
+  const inp = el("input", { type: "url", id: "ap_0", class: "num", style: "width:100%", placeholder: ejemplo, autocomplete: "off", disabled: S.ocupado });
+  inp.value = c.texto;
+  inp.addEventListener("input", () => { c.texto = inp.value; programarGuardado(); });
+  inp.addEventListener("keydown", ev => { if (ev.key === "Enter") ev.preventDefault(); });
+  return el("div", { class: "campo" }, el("label", { for: "ap_0" }, c.apartado, el("span", { class: "ayuda" }, ayuda)), inp);
+}
 function vistaChat() {
   const s = S.sesion, terminado = s.estado !== "en_curso";
   const esc = el("section", { class: "escena" });
@@ -292,65 +290,58 @@ function vistaChat() {
       el("button", { class: "btn quiet", disabled: S.ocupado, onclick: async () => { await guardarBorrador(); S.sesion = null; cargarTab(); } },
         terminado ? "Volver a las actividades" : "Volver (se guarda)"))));
   const motivo = bloqueMotivo(s);
-  if (terminado) { if (motivo) esc.append(motivo); esc.append(bloqueLectura(s), bloqueValoracion(s, false)); return esc; }
+  if (terminado) {
+    if (motivo) esc.append(motivo);
+    if (s.tipo !== "cuenta") esc.append(bloqueLectura(s));  // de la cuenta no se muestra lo que ha leído Galena
+    esc.append(bloqueResultado(s));
+    return esc;
+  }
   if (motivo) esc.append(motivo);
-
-  esc.append(bloqueRubrica(s, true) || el("span"));
+  esc.append(bloqueRubrica(s, s.tipo !== "cuenta") || el("span"));
   const cuerpo = el("div", { class: "entrega" });
-  const consejos = bloqueConsejos(s.consejos, false); if (consejos) cuerpo.append(consejos);
-  if (s.tipo === "cuenta") {
-    const c = s.campos[0];
-    const inp = el("input", { type: "url", id: "ap_0", class: "num", style: "width:100%", placeholder: "https://www.instagram.com/tu_farmacia/", autocomplete: "off", disabled: S.ocupado });
-    inp.value = c.texto;
-    inp.addEventListener("input", () => { c.texto = inp.value; programarGuardado(); });
-    cuerpo.append(el("div", { class: "campo" }, el("label", { for: "ap_0" }, c.apartado,
-      el("span", { class: "ayuda" }, "Abre tu perfil en Instagram, pulsa «Compartir perfil» > «Copiar enlace» y pégalo aquí.")), inp,
-      el("div", { class: "fila-acciones", style: "margin-top:.5rem" },
-        el("button", { class: "btn", disabled: S.ocupado, onclick: () => accionIA("comprobar") }, "Comprobar mi cuenta"))));
-    if (s.cuenta) cuerpo.append(bloqueCuenta(s.cuenta, true));
-  }
-  if (s.tipo === "comunidad" && s.hilo) {
-    cuerpo.append(vistaPost(s.campos[0].texto, true),
-      el("h3", { class: "titulo-com" }, "Comentarios de tus seguidores"),
-      el("p", { class: "nota-ia" }, "Los seguidores son de Galena, pero responden de verdad a lo que les digas. Contesta a cada uno como lo haría la farmacia."),
-      listaComentarios(s, true));
-  }
-  if (s.tipo === "comunidad" && !s.hilo) cuerpo.prepend(el("div", { class: "post-cab solo" }, avatar("", true), el("strong", {}, "tu_farmacia"), el("span", {}, "Nueva publicación")));
-  if (s.tipo !== "cuenta" && !(s.tipo === "comunidad" && s.hilo)) s.campos.forEach((c, i) => {
-    const id = "ap_" + i;
-    const contador = el("span", { class: "contador", "aria-live": "off" });
-    const ta = el("textarea", { id, maxlength: "3000", rows: s.tipo === "comunidad" ? "6" : (c.texto.length > 200 ? "6" : "3"), disabled: S.ocupado,
-      placeholder: s.tipo === "comunidad" ? "Escribe el texto de la publicación y, entre corchetes, qué se verá: [Reel: la farmacéutica enseña…]" : null });
-    ta.value = c.texto;
-    const contar = () => { contador.textContent = `${ta.value.length} / 3000`; };
-    ta.addEventListener("input", () => { c.texto = ta.value; contar(); programarGuardado(); });
-    contar();
-    cuerpo.append(el("div", { class: "campo" },
-      el("label", { for: id }, c.apartado, s.tipo === "comunidad" ? el("span", { class: "ayuda" }, "Cuando la publiques, ya no podrás cambiarla y empezarán a llegar comentarios.") : null),
-      ta,
-      el("div", { class: "fila-acciones", style: "justify-content:space-between" }, contador,
-        Reconocimiento ? el("button", { class: "btn small quiet", disabled: S.ocupado, onclick: () => dictar(ta), "aria-label": "Dictar: " + c.apartado }, "🎤 Dictar") : null)));
-  });
-  esc.append(cuerpo);
   let confirmar = false;
   const faltan = s.tipo === "comunidad" && s.hilo ? s.hilo.comentarios.filter(c => !c.respuestas.some(r => r.de === "farmacia")).length : 0;
   const btnEntregar = el("button", { class: "btn primary", disabled: S.ocupado || faltan > 0, onclick: () => {
     if (!confirmar) { confirmar = true; btnEntregar.textContent = "Pulsa otra vez para entregar (ya no podrás cambiarlo)"; return; }
     accionIA("terminar");
   } }, "Entregar");
+  let principal = btnEntregar;
+  if (s.tipo === "cuenta") {
+    cuerpo.append(campoEnlace(s, "Abre tu perfil en Instagram, pulsa «Compartir perfil» > «Copiar enlace» y pégalo aquí.", "https://www.instagram.com/tu_farmacia/"));
+    principal = el("button", { class: "btn primary", disabled: S.ocupado, onclick: () => accionIA("terminar") }, "Evaluar mi cuenta");
+  } else if (s.tipo === "comunidad" && !s.hilo) {
+    cuerpo.append(campoEnlace(s, "Abre la publicación en Instagram, pulsa los tres puntos (…) > «Copiar enlace» y pégalo aquí.", "https://www.instagram.com/p/…/"));
+    principal = el("button", { class: "btn primary", disabled: S.ocupado, onclick: () => accionIA("publicar") }, "Leer publicación");
+  } else if (s.tipo === "comunidad") {
+    cuerpo.append(vistaPublicacion(s.hilo.publicacion, s.campos[0].texto),
+      el("h3", { class: "titulo-com" }, "Comentario de un seguidor"),
+      el("p", { class: "nota-ia" }, "El seguidor es de Galena, pero responde de verdad a lo que le digas. Contéstale como lo haría la farmacia."),
+      listaComentarios(s, true));
+  } else s.campos.forEach((c, i) => {
+    const id = "ap_" + i;
+    const contador = el("span", { class: "contador", "aria-live": "off" });
+    const ta = el("textarea", { id, maxlength: "3000", rows: c.texto.length > 200 ? "6" : "3", disabled: S.ocupado });
+    ta.value = c.texto;
+    const contar = () => { contador.textContent = `${ta.value.length} / 3000`; };
+    ta.addEventListener("input", () => { c.texto = ta.value; contar(); programarGuardado(); });
+    contar();
+    cuerpo.append(el("div", { class: "campo" }, el("label", { for: id }, c.apartado), ta,
+      el("div", { class: "fila-acciones", style: "justify-content:space-between" }, contador,
+        Reconocimiento ? el("button", { class: "btn small quiet", disabled: S.ocupado, onclick: () => dictar(ta), "aria-label": "Dictar: " + c.apartado }, "🎤 Dictar") : null)));
+  });
+  esc.append(cuerpo);
   esc.append(el("div", { class: "entrada" },
     el("div", { class: "botones" },
-      s.hilo ? null : el("button", { class: "btn quiet", disabled: S.ocupado, onclick: () => { sucio = true; guardarBorrador(); } }, "Guardar borrador"),
-      el("button", { class: "btn amber", disabled: S.ocupado, onclick: () => accionIA("pista") }, "Pedir consejo a Galena"),
-      s.tipo === "comunidad" && !s.hilo
-        ? el("button", { class: "btn primary", disabled: S.ocupado, onclick: () => accionIA("publicar") }, "Publicar")
-        : btnEntregar)));
+      s.tipo === "entrega" ? el("button", { class: "btn quiet", disabled: S.ocupado, onclick: () => { sucio = true; guardarBorrador(); } }, "Guardar borrador") : null,
+      principal)));
   esc.append(el("div", { class: "estado-linea", id: "estadoLinea", role: "status" },
-    S.ocupado ? ({ pista: "Galena está leyendo tu trabajo…", comprobar: "Galena está leyendo tu cuenta de Instagram…",
-                   publicar: "Publicado. Tus seguidores están escribiendo comentarios…", responder: `@${S.escribiendo} está escribiendo…` }[S.tipoEspera]
-                 || "Galena está valorando tu trabajo… puede tardar hasta un minuto.")
-      : faltan ? `Te falta responder a ${faltan} comentario${faltan > 1 ? "s" : ""} para poder entregar.`
-      : s.tipo === "comunidad" && s.hilo ? "Cuando hayas atendido a tus seguidores, entrega y Galena valorará tus respuestas."
+    S.ocupado ? ({ publicar: "Galena está leyendo tu publicación y un seguidor está escribiendo un comentario… puede tardar un minuto.",
+                   responder: `@${S.escribiendo} está escribiendo…`,
+                   terminar: s.tipo === "cuenta" ? "Galena está leyendo tu cuenta, mirando sus imágenes y puntuándola… puede tardar 2 o 3 minutos."
+                     : "Galena está valorando tu trabajo… puede tardar hasta un minuto." }[S.tipoEspera] || "Un momento…")
+      : faltan ? "Responde al seguidor para poder entregar."
+      : s.tipo === "comunidad" && s.hilo ? "Cuando hayas resuelto sus dudas, entrega y Galena valorará tus respuestas."
+      : s.tipo === "cuenta" ? "Galena leerá tu cuenta tal como está ahora. Puedes volver a evaluarla cuando la mejores."
       : "Se guarda solo mientras escribes. Puedes volver otro día y seguir."));
   return esc;
 }
@@ -392,24 +383,18 @@ function bloqueLectura(s, alias) {
     return log;
   }
   if (s.tipo === "comunidad") return el("div", { class: "entrega" },
-    vistaPost(s.campos[0]?.texto || "", !!s.hilo),
-    s.hilo ? listaComentarios(s, false, alias) : el("p", { class: "vacio-apartado" }, "No llegó a publicarla."),
-    s.consejos.length ? el("details", {}, el("summary", {}, `Consejos que ${alias ? "pidió" : "pediste"} a Galena (${s.consejos.length})`),
-      s.consejos.map(t => el("p", { class: "lectura anterior" }, t))) : null);
+    s.hilo?.publicacion ? vistaPublicacion(s.hilo.publicacion, s.campos[0]?.texto) : vistaPost(s.campos[0]?.texto || "", !!s.hilo),
+    s.hilo ? listaComentarios(s, false, alias) : el("p", { class: "vacio-apartado" }, "No llegó a leer la publicación."));
   if (s.tipo === "cuenta") return el("div", { class: "entrega" },
     el("div", { class: "apartado-lectura" }, el("h4", {}, "Cuenta entregada"), el("p", { class: "lectura" }, s.campos[0]?.texto || "(sin enlace)")),
-    s.cuenta ? bloqueCuenta(s.cuenta, true) : el("p", { class: "vacio-apartado" }, "No se llegó a leer la cuenta."),
-    s.consejos.length ? el("details", {}, el("summary", {}, `Consejos que ${alias ? "pidió" : "pediste"} a Galena (${s.consejos.length})`),
-      s.consejos.map(t => el("p", { class: "lectura anterior" }, t))) : null);
+    s.cuenta ? bloqueCuenta(s.cuenta, false) : null);
   return el("div", { class: "entrega" },
     s.campos.map(c => el("div", { class: "apartado-lectura" }, el("h4", {}, c.apartado),
-      c.texto ? el("p", { class: "lectura" }, c.texto) : el("p", { class: "vacio-apartado" }, "(en blanco)"))),
-    s.consejos.length ? el("details", {}, el("summary", {}, `Consejos que ${alias ? "pidió" : "pediste"} a Galena (${s.consejos.length})`),
-      s.consejos.map(t => el("p", { class: "lectura anterior" }, t))) : null);
+      c.texto ? el("p", { class: "lectura" }, c.texto) : el("p", { class: "vacio-apartado" }, "(en blanco)"))));
 }
 
 /* ---------- actividad de comunidad: Galena hace de seguidores ---------- */
-const TIPO_COMENTARIO = { pregunta: "Pregunta", salud: "Consulta de salud", queja: "Queja", bulo: "Bulo", elogio: "Comentario" };
+const TIPO_COMENTARIO = { pregunta: "Pregunta", salud: "Consulta de salud", queja: "Queja", bulo: "Bulo", elogio: "Comentario", dudas: "Dudas" };
 function avatar(nombre, farmacia) {
   if (farmacia) return llenarCruz(el("span", { class: "led avatar", "aria-hidden": "true" }));
   return el("span", { class: "avatar", "aria-hidden": "true", style: `--h:${[...nombre].reduce((a, c) => a + c.charCodeAt(0), 0) % 360}` }, nombre[0].toUpperCase());
@@ -418,6 +403,13 @@ function vistaPost(texto, publicada) {
   return el("article", { class: "post" },
     el("div", { class: "post-cab" }, avatar("", true), el("strong", {}, "tu_farmacia"), el("span", {}, publicada ? "Publicada" : "Borrador")),
     el("p", { class: "lectura" }, texto || "(sin texto)"));
+}
+function vistaPublicacion(pub, enlace) {
+  return el("article", { class: "post" },
+    el("div", { class: "post-cab" }, avatar("", true), el("strong", {}, pub.usuario ? "@" + pub.usuario : "tu_farmacia"),
+      el("span", {}, `${pub.tipo || ""}${pub.fecha ? " · " + pub.fecha.split("-").reverse().join("/") : ""}`)),
+    el("p", { class: "lectura" }, pub.texto || "(sin texto)"),
+    enlace ? el("a", { href: enlace, target: "_blank", rel: "noopener", class: "ver-ig" }, "Ver la publicación en Instagram") : null);
 }
 function listaComentarios(s, editable, alias) {
   const lista = el("ol", { class: "comentarios", "aria-label": "Comentarios de los seguidores" });
@@ -462,31 +454,72 @@ async function responderComentario(i, texto) {
 }
 
 /* ---------- valoración ---------- */
-function totalProfe(s) { return s.rubrica.reduce((a, r) => a + (Number(s.evaluacion_profe?.puntos?.[r.id]) || 0), 0); }
-function bloqueValoracion(s, modoProfe) {
+// Sí, No o pendiente (null) en cada criterio: lo de la profesora si ya ha revisado; si no, lo de Galena.
+function criteriosFinales(s) {
+  const ev = s.evaluacion_profe, ia = Object.fromEntries((s.propuesta_ia?.criterios || []).map(c => [c.id, c]));
+  return s.rubrica.map(r => {
+    const c = ia[r.id] || {};
+    const si = ev ? Number(ev.puntos?.[r.id]) > 0 : (!c.nivel || c.nivel === "pendiente" ? null : c.puntos > 0);
+    return { r, si, mejora: c.mejora || "" };
+  });
+}
+function barrasBloques(n) {
+  if (!n || n.bloques.length < 2) return null;
+  return el("div", { class: "bloques" }, n.bloques.map(b => el("div", { class: "bloque" },
+    el("span", { class: "b-nom" }, b.seccion || "Criterios"),
+    el("span", { class: "barra", "aria-hidden": "true" }, el("i", { style: `width:${b.maximo ? Math.round(100 * b.puntos / b.maximo) : 0}%` })),
+    el("span", { class: "b-pts" }, b.pendientes === b.criterios ? "Lo valora la profesora" : `${fmt(b.puntos)} / ${fmt(b.maximo)}`))));
+}
+// Lo que ve el alumno al terminar: su puntuación, por bloques, y los puntos a mejorar.
+function bloqueResultado(s) {
   const box = el("div", { class: "valoracion" });
-  const max = s.rubrica.reduce((a, r) => a + r.puntos, 0);
-  const ev = s.evaluacion_profe;
-  if (ev && !modoProfe) box.append(el("div", { class: "caja profe" },
-    el("h3", {}, "Nota de tu profesora"), el("div", { class: "total" }, `${fmt(totalProfe(s))} de ${fmt(max)} puntos`),
-    s.rubrica.map(r => el("div", { class: "crit" }, el("span", { class: "txt" }, r.texto), el("span", {}, `${fmt(Number(ev.puntos?.[r.id]) || 0)} / ${fmt(r.puntos)}`))),
-    ev.comentario ? el("p", {}, el("strong", {}, "Comentario: "), ev.comentario) : null));
+  const n = s.nota, ev = s.evaluacion_profe;
+  if (!n) { box.append(el("p", {}, "Esta entrega todavía no tiene valoración.")); return box; }
+  const crit = criteriosFinales(s);
+  const fallos = crit.filter(x => x.si === false), bien = crit.filter(x => x.si === true);
+  const pendientes = n.bloques.filter(b => b.pendientes).map(b => b.seccion).filter(Boolean);
+  box.append(el("div", { class: "caja resultado" + (ev ? " profe" : "") },
+    el("h3", {}, ev ? "Nota de tu profesora" : "Tu puntuación"),
+    el("div", { class: "total" }, `${fmt(n.total)} de ${fmt(n.maximo)} puntos`),
+    ev ? null : el("p", { class: "nota-ia" }, "La ha calculado Galena con la rúbrica. Tu profesora la revisará y pondrá la nota final."
+      + (n.pendiente ? ` Faltan ${fmt(n.pendiente)} puntos que valora ella${pendientes.length ? " (" + pendientes.join(", ") + ")" : ""}.` : "")),
+    barrasBloques(n),
+    ev?.comentario ? el("p", {}, el("strong", {}, "Comentario: "), ev.comentario) : null,
+    hayVoz ? el("button", { class: "btn small quiet", onclick: () => leer(`Tienes ${fmt(n.total)} de ${fmt(n.maximo)} puntos. ` +
+      (fallos.length ? "Puntos a mejorar: " + fallos.map(x => x.r.texto + ". " + x.mejora).join(" ") : "Cumples todos los criterios.")) }, "🔊 Escuchar") : null));
+  box.append(fallos.length
+    ? el("div", { class: "caja mejorar" }, el("h3", {}, `Puntos a mejorar (${fallos.length})`),
+        el("ul", { class: "lista-mejorar" }, fallos.map(x => el("li", {}, el("strong", {}, x.r.texto), x.mejora ? el("p", {}, x.mejora) : null))))
+    : el("div", { class: "caja" }, el("p", { style: "margin:0" }, "¡Cumples todos los criterios que se han podido comprobar!")));
+  if (bien.length) box.append(el("details", { class: "caja cumple" }, el("summary", {}, `Lo que ya cumples (${bien.length})`),
+    el("ul", {}, bien.map(x => el("li", {}, x.r.texto)))));
+  const mejoras = bloqueMejoras(s.mejoras_propuestas || [], false);
+  if (mejoras) box.append(mejoras);
+  return box;
+}
+// Lo que ve la profesora: la propuesta de Galena criterio por criterio, con su razonamiento.
+function bloqueValoracion(s) {
+  const box = el("div", { class: "valoracion" });
   const p = s.propuesta_ia;
-  if (!p) { if (!ev) box.append(el("p", {}, "Esta entrega todavía no tiene valoración.")); return box; }
+  if (!p) { box.append(el("p", {}, "Esta entrega todavía no tiene valoración.")); return box; }
+  const max = s.rubrica.reduce((a, r) => a + r.puntos, 0);
   const totIA = p.criterios.reduce((a, c) => a + c.puntos, 0);
-  box.append(el("div", { class: "caja" },
-    el("h3", {}, modoProfe ? "Propuesta de Galena" : "Valoración orientativa de Galena"),
-    el("p", { class: "nota-ia" }, modoProfe ? "Es una propuesta automática para ayudarte a revisar. La nota final la decides tú." : "La ha preparado Galena para ayudarte a aprender. La nota final la pone tu profesora."),
-    el("div", { class: "total" }, `${fmt(totIA)} de ${fmt(max)} puntos`),
-    p.criterios.map(c => {
-      const r = s.rubrica.find(x => x.id === c.id) || { texto: c.id, puntos: 0 };
-      return el("div", { class: "crit" }, el("span", { class: "txt" }, r.texto),
-        el("span", {}, el("span", { class: "nivel " + c.nivel }, NIVEL[c.nivel]), ` ${fmt(c.puntos)} / ${fmt(r.puntos)}`),
-        bloquePensado(c, modoProfe));
-    }),
-    p.fortalezas ? el("p", {}, el("strong", {}, "Lo que has hecho bien: "), p.fortalezas) : null,
-    p.mejorar ? el("p", {}, el("strong", {}, "Para mejorar: "), p.mejorar) : null));
-  const mejoras = bloqueMejoras(s.mejoras_propuestas || [], modoProfe);
+  const caja = el("div", { class: "caja" },
+    el("h3", {}, "Propuesta de Galena"),
+    el("p", { class: "nota-ia" }, "Es una propuesta automática para ayudarte a revisar. La nota final la decides tú."),
+    el("div", { class: "total" }, `${fmt(totIA)} de ${fmt(max)} puntos`));
+  let seccion = null;
+  for (const c of p.criterios) {
+    const r = s.rubrica.find(x => x.id === c.id) || { texto: c.id, puntos: 0 };
+    if ((r.seccion || "") !== seccion) { seccion = r.seccion || ""; if (seccion) caja.append(el("h4", { class: "seccion-rub" }, seccion)); }
+    caja.append(el("div", { class: "crit" }, el("span", { class: "txt" }, r.texto),
+      el("span", {}, el("span", { class: "nivel " + c.nivel }, NIVEL[c.nivel] || c.nivel), c.nivel === "pendiente" ? "" : ` ${fmt(c.puntos)} / ${fmt(r.puntos)}`),
+      bloquePensado(c, true)));
+  }
+  caja.append(p.fortalezas ? el("p", {}, el("strong", {}, "Lo que ha hecho bien: "), p.fortalezas) : null,
+    p.mejorar ? el("p", {}, el("strong", {}, "Para mejorar: "), p.mejorar) : null);
+  box.append(caja);
+  const mejoras = bloqueMejoras(s.mejoras_propuestas || [], true);
   if (mejoras) box.append(mejoras);
   return box;
 }
@@ -500,7 +533,7 @@ function bloquePensado(c, modoProfe) {
     el("ol", { class: "pasos" },
       pasos.map(([k, v]) => el("li", {}, el("b", {}, k), v)),
       c.mejora ? el("li", { class: "idea" }, el("b", {}, modoProfe ? "Idea de mejora que le da" : "Cómo mejorarlo"), c.mejora) : null),
-    hayVoz && !modoProfe ? el("button", { class: "btn small quiet", onclick: () => leer(pasos.map(x => x[0] + ": " + x[1]).join(". ") + (c.mejora ? ". Cómo mejorarlo: " + c.mejora : "")) }, "🔊 Escuchar") : null);
+    null);
 }
 function bloqueMejoras(lista, modoProfe) {
   if (!lista.length) return null;
@@ -539,9 +572,9 @@ function vistaMis() {
   f.append(tablaSesiones(S.mis.map(s => el("tr", {},
     el("td", {}, s.es_mejora ? el("span", { class: "etiqueta-mejora" }, "Mejora") : null, s.caso_titulo), el("td", {}, fecha(s.inicio)),
     el("td", {}, el("span", { class: "estado " + s.estado }, ESTADO[s.estado])),
-    el("td", {}, s.puntos_profe != null ? `${fmt(s.puntos_profe)} / ${fmt(s.puntos_max)}` : "–"),
+    el("td", {}, notaCorta(s.nota)),
     el("td", {}, el("button", { class: "btn small", onclick: () => abrirSesion(s.id, false) }, s.estado === "en_curso" ? "Continuar" : "Ver")))),
-    ["Actividad", "Fecha", "Estado", "Nota", ""]));
+    ["Actividad", "Fecha", "Estado", "Puntuación", ""]));
   return f;
 }
 async function abrirSesion(id, modoProfe) {
@@ -557,31 +590,38 @@ function vistaDetalle(s, modoProfe) {
   const f = el("section", { class: "escena" });
   f.append(el("div", { class: "escena-cab" },
     el("div", {}, el("span", { class: "modulo" }, modoProfe ? `${s.alias} (${s.grupo})` : s.modulo), el("h2", {}, s.caso_titulo),
-      el("p", {}, fecha(s.fin || s.inicio) + (s.pistas ? `  (pidió ${s.pistas} consejo${s.pistas > 1 ? "s" : ""} a Galena)` : ""))),
+      el("p", {}, fecha(s.fin || s.inicio))),
     el("div", { class: "acciones" }, el("button", { class: "btn quiet", onclick: () => { S.detalle = null; cargarTab(); } }, "Volver a la lista"))));
   const motivo = bloqueMotivo(s); if (motivo) f.append(motivo);
-  f.append(bloqueLectura(s, modoProfe ? s.alias : null), bloqueValoracion(s, modoProfe));
+  if (modoProfe) f.append(bloqueLectura(s, s.alias), bloqueValoracion(s));
+  else { if (s.tipo !== "cuenta") f.append(bloqueLectura(s, null)); f.append(bloqueResultado(s)); }
   if (modoProfe && s.estado !== "en_curso") f.append(formNota(s));
   return f;
 }
 function formNota(s) {
-  const previa = s.evaluacion_profe?.puntos || {};
-  const caja = el("div", { class: "caja profe" }, el("h3", {}, "Tu nota"));
-  const inputs = {}, max = s.rubrica.reduce((a, r) => a + r.puntos, 0);
+  const previa = s.evaluacion_profe?.puntos;
+  const caja = el("div", { class: "caja profe" }, el("h3", {}, "Tu nota"),
+    el("p", { class: "nota-ia" }, "Cada criterio es Sí o No. Viene marcado lo que propone Galena; los que no ha podido valorar te tocan a ti."));
+  const sel = {}, max = s.rubrica.reduce((a, r) => a + r.puntos, 0);
   const totalEl = el("div", { class: "total", "aria-live": "polite" });
-  const actualizar = () => { totalEl.textContent = `${fmt(s.rubrica.reduce((a, r) => a + (Number(inputs[r.id].value) || 0), 0))} de ${fmt(max)} puntos`; };
+  const actualizar = () => { totalEl.textContent = `${fmt(s.rubrica.reduce((a, r) => a + (sel[r.id].value === "si" ? r.puntos : 0), 0))} de ${fmt(max)} puntos`; };
+  let seccion = null;
   for (const r of s.rubrica) {
+    if ((r.seccion || "") !== seccion) { seccion = r.seccion || ""; if (seccion) caja.append(el("h4", { class: "seccion-rub" }, seccion)); }
     const ia = s.propuesta_ia?.criterios.find(c => c.id === r.id);
-    const inp = el("input", { type: "number", class: "num", min: "0", max: String(r.puntos), step: "0.5", value: String(previa[r.id] ?? ia?.puntos ?? 0), id: "n_" + r.id });
-    inp.addEventListener("input", actualizar); inputs[r.id] = inp;
+    const pendiente = !previa && (!ia || ia.nivel === "pendiente");
+    const valor = previa ? (Number(previa[r.id]) > 0 ? "si" : "no") : (ia && ia.puntos > 0 ? "si" : "no");
+    const s1 = el("select", { id: "n_" + r.id, class: pendiente ? "pendiente" : "" },
+      el("option", { value: "si", selected: valor === "si" }, "Sí"), el("option", { value: "no", selected: valor === "no" }, "No"));
+    s1.addEventListener("change", actualizar); sel[r.id] = s1;
     caja.append(el("div", { class: "gradeo" }, el("label", { for: "n_" + r.id }, r.texto),
-      el("span", {}, inp, el("span", { class: "max" }, "/ " + fmt(r.puntos))),
-      ia ? el("span", { class: "ev" }, `Galena: ${NIVEL[ia.nivel]}, ${fmt(ia.puntos)} p.`) : null));
+      el("span", {}, s1, el("span", { class: "max" }, fmt(r.puntos) + " p.")),
+      el("span", { class: "ev" }, pendiente ? "Te toca valorarlo: Galena no puede comprobarlo." : ia ? `Galena: ${NIVEL[ia.nivel] || ia.nivel}` : "")));
   }
   const com = el("textarea", { id: "comentarioProfe" }); com.value = s.evaluacion_profe?.comentario || "";
   const estado = el("span", { role: "status" });
   const btn = el("button", { class: "btn primary", onclick: async () => {
-    const puntos = {}; for (const r of s.rubrica) puntos[r.id] = Number(inputs[r.id].value) || 0;
+    const puntos = {}; for (const r of s.rubrica) puntos[r.id] = sel[r.id].value === "si" ? r.puntos : 0;
     btn.disabled = true; estado.textContent = "Guardando…";
     try { S.detalle = await api("PUT", `/sesiones/${s.id}/nota`, { puntos, comentario: com.value }); render(); aviso("Nota guardada. El alumno ya puede verla."); }
     catch (e) { estado.textContent = e.message; btn.disabled = false; }
@@ -625,7 +665,7 @@ function bloqueAcceso() {
     el("div", { class: "codigo", style: "letter-spacing:.02em;word-break:break-all" }, e.direcciones[0]),
     el("p", {}, "Después cada persona entra con el código de su grupo."));
   else caja.append(el("p", {}, "Este equipo no está conectado a ninguna red, así que solo se puede usar desde aquí. Conéctalo a la red del aula para que entre el alumnado."));
-  if (!e.ia.ok) caja.append(el("div", { class: "aviso error" }, "Galena no está lista: " + e.ia.motivo + " Hasta que se arregle, no podrá dar consejos ni valorar las entregas."));
+  if (!e.ia.ok) caja.append(el("div", { class: "aviso error" }, "Galena no está lista: " + e.ia.motivo + " Hasta que se arregle, no podrá valorar las entregas."));
   else if (e.ia.nombre) caja.append(el("p", { class: "nota-ia" }, `Galena está lista en este equipo (construida sobre el modelo abierto ${e.ia.base}). Los trabajos del alumnado no salen del centro.`));
   if (e.copias && e.copias.activas) {
     const st = el("span", { role: "status" });
@@ -641,59 +681,12 @@ function bloqueAcceso() {
   return caja;
 }
 function bloqueInstagram() {
-  const e = S.instagram; if (!e) return null;
-  const nav = e.navegador || {};
-  const caja = el("div", { class: "caja", style: "margin-top:1.5rem" }, el("h3", { style: "margin-top:0" }, "Instagram"));
-  if (!nav.sesion) {
-    caja.append(el("div", { class: "aviso error" }, el("strong", {}, "La sesión de Instagram de Galena está cerrada. "),
-      "Mientras siga así, Galena no puede leer las cuentas del alumnado. En el ordenador de Galena, abre la carpeta de Galena, haz doble clic en «Conectar Instagram» e inicia sesión con la cuenta del centro. Después pulsa ",
+  // Solo aparece si la sesión de Instagram de Galena está cerrada: sin ella no puede leer las cuentas.
+  const e = S.instagram; if (!e || e.navegador?.sesion) return null;
+  return el("div", { class: "caja", style: "margin-top:1.5rem" }, el("h3", { style: "margin-top:0" }, "Instagram"),
+    el("div", { class: "aviso error" }, el("strong", {}, "La sesión de Instagram de Galena está cerrada. "),
+      "Mientras siga así, Galena no puede leer las cuentas ni las publicaciones del alumnado. En el ordenador de Galena, abre la carpeta de Galena, haz doble clic en «Conectar Instagram» e inicia sesión con la cuenta del centro. Después pulsa ",
       el("button", { class: "btn small", onclick: async () => { S.instagram = await api("GET", "/instagram"); render(); } }, "Comprobar otra vez"), "."));
-    return caja;
-  }
-  caja.append(bloqueEvaluarCuenta(e));
-  return caja;
-}
-// La profesora pega el enlace de una cuenta y Galena la lee y la valora con una rúbrica (no se guarda).
-function bloqueEvaluarCuenta(e) {
-  const rubricas = S.rubricasIG || [];
-  const enlace = el("input", { type: "url", id: "igPrueba", placeholder: "https://www.instagram.com/una_farmacia/", value: S.igEnlace || "" });
-  enlace.addEventListener("input", () => { S.igEnlace = enlace.value; });
-  const sel = el("select", { id: "igRubrica" }, rubricas.map(r => el("option", { value: r.id, selected: r.porDefecto || null }, `${r.titulo} (${fmt(r.puntos)} puntos)`)));
-  const res = el("div", { "aria-live": "polite" });
-  const lanzar = async (ev, evaluarTambien) => {
-    if (!enlace.value.trim()) { res.innerHTML = ""; res.append(el("div", { class: "aviso error" }, "Pega el enlace de una cuenta.")); return; }
-    caja.querySelectorAll("button").forEach(b => { b.disabled = true; });
-    res.innerHTML = "";
-    res.append(el("p", { class: "pensando" }, evaluarTambien
-      ? "Galena está leyendo la cuenta, mirando sus imágenes y valorándola con la rúbrica… En un ordenador sin tarjeta gráfica puede tardar 2 o 3 minutos."
-      : "Leyendo la cuenta… puede tardar unos 20 segundos."));
-    try {
-      if (evaluarTambien) {
-        const r = await api("POST", "/instagram/evaluar", { enlace: enlace.value, caso_id: sel.value || null });
-        res.innerHTML = "";
-        res.append(el("p", { class: "nota-ia" }, `Valorada con la rúbrica «${r.caso_titulo}». Esta prueba no se guarda.`),
-          bloqueValoracion({ rubrica: r.rubrica, propuesta_ia: r.propuesta_ia, evaluacion_profe: null, mejoras_propuestas: [] }, true),
-          bloqueCuenta({ datos: r.datos }, false));
-      } else {
-        const r = await api("POST", "/instagram/probar", { enlace: enlace.value });
-        res.innerHTML = "";
-        res.append(bloqueCuenta({ datos: r.datos }, true));
-      }
-    } catch (er) { res.innerHTML = ""; res.append(el("div", { class: "aviso error" }, er.message)); }
-    caja.querySelectorAll("button").forEach(b => { b.disabled = false; });
-  };
-  const caja = el("section", { class: "evaluar-cuenta primera" },
-    el("h4", {}, "Evaluar una cuenta"),
-    el("p", { class: "ayuda" }, "Pega el enlace de cualquier cuenta pública: Galena la lee, mira sus imágenes y la valora con la rúbrica que elijas, explicando cada nota."),
-    el("div", { class: "form" },
-      el("div", { class: "campo" }, el("label", { for: "igPrueba" }, "Enlace de la cuenta"), enlace),
-      rubricas.length ? el("div", { class: "campo" }, el("label", { for: "igRubrica" }, "Rúbrica",
-        el("span", { class: "ayuda" }, "Son las de las actividades de cuenta. Se cambian en «Actividades y rúbricas».")), sel) : null,
-      el("div", { class: "fila-acciones" },
-        el("button", { class: "btn primary", onclick: ev => lanzar(ev, true) }, "Leer y evaluar"),
-        el("button", { class: "btn quiet", onclick: ev => lanzar(ev, false) }, "Solo leer los datos"))),
-    res);
-  return caja;
 }
 function bloqueProfesorado() {
   const lista = S.profesores || [];
@@ -778,7 +771,7 @@ function vistaCasos() {
     const base = c.mejoraDe && S.casos.find(x => x.id === c.mejoraDe.actividad);
     const trabaja = base ? c.mejoraDe.criterios.map(i => (base.rubrica.find(r => r.id === i) || {}).texto).filter(Boolean) : [];
     return cajaActividad(c,
-      el("p", {}, `${c.tipo === "cuenta" ? "El alumno entrega el enlace de su cuenta" : c.tipo === "comunidad" ? "Publica y responde a 3 seguidores" : c.apartados.length + " apartados"}, ${c.rubrica.length} criterios, ${fmt(total)} puntos${c.publicado ? "" : ". Oculta para el alumnado"}`),
+      el("p", {}, `${c.tipo === "cuenta" ? "El alumno entrega el enlace de su cuenta" : c.tipo === "comunidad" ? "Responde a un seguidor sobre su publicación" : c.apartados.length + " apartados"}, ${c.rubrica.length} criterios, ${fmt(total)} puntos${c.publicado ? "" : ". Oculta para el alumnado"}`),
       trabaja.length ? el("p", { class: "nota-ia", style: "margin:0" }, "Galena la propone si no está logrado: " + trabaja.join("; ")) : null,
       el("div", {}, el("button", { class: "btn", onclick: () => { S.editando = { ...JSON.parse(JSON.stringify(c)), apartadosTexto: c.apartados.join("\n") }; render(); } }, "Editar")));
   };
@@ -803,25 +796,31 @@ function editorCaso(c) {
     campo("fInstrucciones", "Instrucciones para el alumnado", "Lo que tiene que hacer y entregar. Lo ve al abrir la actividad.", true, "instrucciones"),
     bloqueEnlaceMejora(c),
     c.mejoraDe ? el("span") : el("fieldset", {}, el("legend", {}, "Qué entrega el alumnado"),
-      el("div", { class: "seg" }, [["entrega", "Su trabajo escrito, por apartados"], ["cuenta", "El enlace de su cuenta de Instagram (Galena la lee sola)"], ["comunidad", "Una publicación y sus respuestas a los seguidores (Galena hace de seguidores)"]].map(([v, t]) =>
+      el("div", { class: "seg" }, [["entrega", "Su trabajo escrito, por apartados"], ["cuenta", "El enlace de su cuenta de Instagram (Galena la lee sola)"], ["comunidad", "El enlace de una publicación suya y sus respuestas a un seguidor (Galena hace de seguidor)"]].map(([v, t]) =>
         el("label", {}, el("input", { type: "radio", name: "fTipo", value: v, checked: (c.tipo || "entrega") === v, onchange: () => { c.tipo = v; render(); } }), " " + t)))),
     (c.mejoraDe || (c.tipo || "entrega") === "entrega")
       ? campo("fApartados", "Apartados de la entrega (uno por línea)", "Cada línea es un cuadro de texto que rellena el alumno, por ejemplo «Biografía» o «Hashtags».", true, "apartadosTexto")
       : c.tipo === "comunidad"
-      ? el("p", { class: "nota-ia" }, "El alumno escribe una publicación y la publica. Galena hace de 3 seguidores que comentan: una pregunta sobre el producto, una consulta de salud personal y una queja o un bulo. Cada seguidor contesta a lo que le responda el alumno (hasta 3 veces). Al entregar, Galena valora la publicación y las respuestas con esta rúbrica.")
-      : el("p", { class: "nota-ia" }, "El alumno pega el enlace de su cuenta. Galena lee de Instagram el perfil y las últimas 12 publicaciones (textos, tipo, fecha, me gusta y comentarios) y los valora con esta rúbrica. Necesita la conexión con Instagram de la pestaña Grupos."),
+      ? el("p", { class: "nota-ia" }, "El alumno pega el enlace de una de sus publicaciones. Galena la lee, mira su imagen y escribe el comentario de un seguidor con dudas sobre ella. El seguidor contesta a lo que le responda el alumno (hasta 3 veces). Al entregar, Galena valora sus respuestas con esta rúbrica.")
+      : el("p", { class: "nota-ia" }, "El alumno pega el enlace de su cuenta y pulsa «Evaluar mi cuenta». Galena lee de Instagram el perfil, la foto de perfil y las últimas 12 publicaciones, mira las imágenes de las más recientes y la puntúa con esta rúbrica. El alumno ve su puntuación y los puntos a mejorar."),
     campo("fIndicaciones", "Indicaciones para Galena (el alumnado no las ve)", "Cómo interpretar los criterios: qué cuenta como logrado, errores típicos, qué no se puede comprobar.", true, "indicaciones"));
   const rubBox = el("div", { class: "campo" });
   const pintarRub = () => {
     rubBox.innerHTML = "";
-    rubBox.append(el("label", {}, "Rúbrica", el("span", { class: "ayuda" }, `Cada fila es algo que el alumno debería hacer. Total: ${fmt(c.rubrica.reduce((a, r) => a + (Number(r.puntos) || 0), 0))} puntos.`)));
+    rubBox.append(el("label", {}, "Rúbrica", el("span", { class: "ayuda" }, `Cada criterio se cumple (Sí, todos sus puntos) o no (No, 0 puntos). Los criterios con el mismo bloque se agrupan y suman juntos. Total: ${fmt(c.rubrica.reduce((a, r) => a + (Number(r.puntos) || 0), 0))} puntos.`)));
     c.rubrica.forEach((r, i) => {
       const t = el("input", { type: "text", "aria-label": `Criterio ${i + 1}`, placeholder: "Qué debe hacer el alumno" }); t.value = r.texto; t.addEventListener("input", () => r.texto = t.value);
-      const p = el("input", { type: "number", class: "num", min: "0", step: "0.5", "aria-label": `Puntos del criterio ${i + 1}` }); p.value = String(r.puntos);
+      const p = el("input", { type: "number", class: "num", min: "0", step: "0.01", "aria-label": `Puntos del criterio ${i + 1}` }); p.value = String(r.puntos);
       p.addEventListener("change", () => { r.puntos = Math.max(0, Number(p.value) || 0); pintarRub(); });
-      rubBox.append(el("div", { class: "rub-fila" }, t, p, el("button", { class: "btn small quiet", "aria-label": `Quitar criterio ${i + 1}`, onclick: () => { c.rubrica.splice(i, 1); pintarRub(); } }, "Quitar")));
+      const b = el("input", { type: "text", class: "bloque-inp", "aria-label": `Bloque del criterio ${i + 1}`, placeholder: "Bloque (opcional)", list: "bloquesRub" }); b.value = r.seccion || "";
+      b.addEventListener("input", () => r.seccion = b.value);
+      const m = el("input", { type: "checkbox", checked: !!r.manual }); m.addEventListener("change", () => r.manual = m.checked);
+      rubBox.append(el("div", { class: "rub-crit" },
+        el("div", { class: "rub-fila" }, t, p, el("button", { class: "btn small quiet", "aria-label": `Quitar criterio ${i + 1}`, onclick: () => { c.rubrica.splice(i, 1); pintarRub(); } }, "Quitar")),
+        el("div", { class: "rub-extra" }, b, el("label", { class: "check" }, m, " Lo valora la profesora (Galena no puede comprobarlo)"))));
     });
-    rubBox.append(el("button", { class: "btn small", onclick: () => { c.rubrica.push({ id: nuevoId(), texto: "", puntos: 1 }); pintarRub(); } }, "Añadir criterio"));
+    rubBox.append(el("datalist", { id: "bloquesRub" }, [...new Set(c.rubrica.map(r => r.seccion).filter(Boolean))].map(s => el("option", { value: s }))));
+    rubBox.append(el("button", { class: "btn small", onclick: () => { c.rubrica.push({ id: nuevoId(), texto: "", puntos: 1, seccion: c.rubrica.at(-1)?.seccion || "" }); pintarRub(); } }, "Añadir criterio"));
   };
   pintarRub(); form.append(rubBox);
   const check = (id, prop, txt) => { const i = el("input", { type: "checkbox", id }); i.checked = !!c[prop]; i.addEventListener("change", () => c[prop] = i.checked); return el("label", { class: "check", for: id }, i, txt); };
@@ -875,25 +874,49 @@ function bloqueEnlaceMejora(c) {
 }
 
 /* ---------- profesorado: entregas ---------- */
+function notaCorta(n) {
+  if (!n) return "–";
+  return el("span", { class: "nota-corta", title: n.bloques.map(b => `${b.seccion || "Criterios"}: ${b.pendientes === b.criterios ? "pendiente" : fmt(b.puntos) + " / " + fmt(b.maximo)}`).join("\n") },
+    el("strong", {}, `${fmt(n.total)} / ${fmt(n.maximo)}`),
+    el("span", { class: "de" }, n.de === "profesora" ? "Nota final" : "Galena" + (n.pendiente ? `, faltan ${fmt(n.pendiente)} p.` : "")),
+    n.bloques.length > 1 ? el("span", { class: "mini-bloques", "aria-hidden": "true" }, n.bloques.map(b =>
+      el("i", { class: b.pendientes === b.criterios ? "pend" : "", style: `--v:${b.maximo ? b.puntos / b.maximo : 0}` }))) : null);
+}
+async function descargarExcel(btn) {
+  btn.disabled = true; const texto = btn.textContent; btn.textContent = "Preparando…";
+  try {
+    const q = new URLSearchParams();
+    if (S.filtro && S.filtro !== "todas" && S.filtro !== "en_curso") q.set("estado", S.filtro);
+    if (S.filtroGrupo) q.set("grupo_id", S.filtroGrupo);
+    const r = await fetch("/api/entregas/excel?" + q, { headers: { Authorization: "Bearer " + S.token } });
+    if (!r.ok) throw new Error("No se ha podido preparar el Excel.");
+    const nombre = (r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/)?.[1] || "galena_resultados.xlsx";
+    const url = URL.createObjectURL(await r.blob());
+    const a = el("a", { href: url, download: nombre }); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { aviso(e.message, "error"); }
+  btn.disabled = false; btn.textContent = texto;
+}
 function vistaEntregas() {
   const f = document.createDocumentFragment();
   const selEstado = el("select", { "aria-label": "Filtrar por estado", onchange: e => { S.filtro = e.target.value; cargarTab(); } },
     [["entregada", "Pendientes de revisar"], ["revisada", "Revisadas"], ["en_curso", "En curso"], ["todas", "Todas"]].map(([v, t]) => el("option", { value: v, selected: v === S.filtro }, t)));
   const selGrupo = el("select", { "aria-label": "Filtrar por grupo", onchange: e => { S.filtroGrupo = e.target.value; cargarTab(); } },
     el("option", { value: "" }, "Todos los grupos"), S.grupos.map(g => el("option", { value: String(g.id), selected: String(g.id) === S.filtroGrupo }, g.nombre)));
+  const btnExcel = el("button", { class: "btn primary", onclick: ev => descargarExcel(ev.currentTarget) }, "Descargar Excel");
   f.append(el("div", { class: "fila-acciones", style: "justify-content:space-between;margin-bottom:.8rem" },
     el("h2", { class: "seccion", style: "margin:0" }, "Revisar entregas"),
-    el("div", { class: "fila-filtros" }, selGrupo, selEstado, el("button", { class: "btn", onclick: cargarTab }, "Actualizar"))));
+    el("div", { class: "fila-filtros" }, selGrupo, selEstado, el("button", { class: "btn", onclick: cargarTab }, "Actualizar"), btnExcel)));
+  f.append(el("p", { class: "nota-ia" }, "El Excel incluye las entregas de este grupo y estado (sin las que están en curso): una hoja resumen y una hoja por alumno con la rúbrica, Sí/No en cada criterio y la nota por bloques."));
   if (!S.entregas) { f.append(el("p", { class: "pensando" }, "Cargando entregas…")); return f; }
   if (!S.entregas.length) { f.append(el("div", { class: "vacio" }, "No hay entregas en este estado.")); return f; }
   f.append(tablaSesiones(S.entregas.map(e => el("tr", {},
     el("td", {}, e.alias), el("td", {}, e.grupo),
     el("td", {}, e.es_mejora ? el("span", { class: "etiqueta-mejora", title: "Propuesta por Galena tras «" + e.origen_titulo + "»" }, "Mejora") : null, e.caso_titulo), el("td", {}, fecha(e.fin || e.inicio)),
     el("td", {}, el("span", { class: "estado " + e.estado }, ESTADO[e.estado])),
-    el("td", {}, e.puntos_ia != null ? `${fmt(e.puntos_ia)} / ${fmt(e.puntos_max)}` : "–"),
-    el("td", {}, e.puntos_profe != null ? `${fmt(e.puntos_profe)} / ${fmt(e.puntos_max)}` : "–"),
+    el("td", {}, notaCorta(e.nota)),
     el("td", {}, el("button", { class: "btn small", onclick: () => abrirSesion(e.id, true) }, e.estado === "entregada" ? "Revisar" : "Ver")))),
-    ["Alumno/a", "Grupo", "Actividad", "Fecha", "Estado", "Propuesta de Galena", "Nota final", ""]));
+    ["Alumno/a", "Grupo", "Actividad", "Fecha", "Estado", "Puntuación", ""]));
   return f;
 }
 
