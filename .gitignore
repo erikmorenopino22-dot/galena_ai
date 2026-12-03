@@ -15,3 +15,7 @@ modelos/
 *.parcial
 # Sesión del navegador de Instagram (contiene cookies)
 instagram_sesion/
+
+# Despliegue con Docker: datos del servidor y paquete de traslado
+/datos/
+/traslado/

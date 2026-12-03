@@ -30,6 +30,8 @@ app/instagram_web.py Lectura de cuentas con navegador (Playwright) y la sesión 
 scripts/conectar_instagram.py  Inicia la sesión de Instagram del navegador (Conectar Instagram.bat)
 CONECTAR_INSTAGRAM.md Guía para conectar Galena con Instagram
 scripts/preparar_ia.py            Prepara la IA propia sin abrir la aplicación (Docker)
+scripts/preparar_traslado.py      Copia la base de datos y la sesión de Instagram para llevarlas a un servidor
+desplegar.sh, Dockerfile, docker-compose.yml, docker/  Instalación en un servidor con Docker (DESPLIEGUE_DOCKER.md)
 scripts/exportar_entrenamiento.py Exporta las prácticas revisadas para entrenar la IA
 scripts/             Crear cuentas de profesorado y cargar actividades
 tests/               Pruebas automáticas (usan la IA simulada)
@@ -49,7 +51,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-**Servidor con Docker:** `docker-compose.yml` levanta Galena, Ollama y PostgreSQL. Las instrucciones están al principio del archivo. Para exponerlo fuera de la red local hace falta ponerlo detrás de HTTPS.
+**Servidor con Docker:** `./desplegar.sh` construye y arranca dos contenedores (`docker-compose.yml`): la aplicación con Chromium (imagen oficial de Playwright para Python) y Ollama. Los datos (SQLite, copias) y la sesión de Instagram quedan en las carpetas `datos/` e `instagram_sesion/` del servidor. «Preparar traslado al servidor.bat» (`scripts/preparar_traslado.py`) lleva la base de datos y la sesión de Instagram de un ordenador al servidor (`conectar_instagram --exportar/--importar`). Paso a paso en [DESPLIEGUE_DOCKER.md](DESPLIEGUE_DOCKER.md). Para exponerlo fuera de la red local hace falta ponerlo detrás de HTTPS.
 
 ## La IA propia
 
@@ -107,7 +109,7 @@ Una actividad puede ser **de mejora** de otra (`casos.mejora_de` = `{"actividad"
 
 ## Copias de seguridad
 
-Con SQLite, `app/copias.py` hace una copia en caliente (API de backup de SQLite, con comprobación de integridad) al arrancar si la última tiene más de `COPIAS_HORAS` horas, y lo comprueba cada hora; conserva `COPIAS_CONSERVAR` copias en `COPIAS_CARPETA`. `POST /api/copias` hace una en el momento. Con PostgreSQL (Docker) no se activan: programa `docker compose exec db pg_dump -U mostrador mostrador > copia.sql` con cron.
+Con SQLite, `app/copias.py` hace una copia en caliente (API de backup de SQLite, con comprobación de integridad) al arrancar si la última tiene más de `COPIAS_HORAS` horas, y lo comprueba cada hora; conserva `COPIAS_CONSERVAR` copias en `COPIAS_CARPETA`. `POST /api/copias` hace una en el momento. Con Docker se guardan en `datos/copias` del servidor. Si se usa PostgreSQL (`DATABASE_URL`), no se activan: haz las copias con `pg_dump`.
 
 ## Prueba de carga
 

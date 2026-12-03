@@ -1,26 +1,13 @@
-# Opción para servidores con Docker: Galena + motor de IA (Ollama) + PostgreSQL.
+# Galena en un servidor con Docker: la aplicación y su IA (Ollama), cada una en su contenedor.
+# Lo más fácil es usar ./desplegar.sh, que hace todos los pasos (ver DESPLIEGUE_DOCKER.md).
 #
-#   cp .env.example .env                              (y cambia SECRET_KEY y POSTGRES_PASSWORD)
-#   docker compose up -d --build
-#   docker compose exec app python -m scripts.preparar_ia   (crea la IA propia «galena»)
-#   docker compose logs app                           (ahí aparece el código de configuración inicial)
+# Los datos quedan en carpetas del servidor, junto a este archivo:
+#   datos/             base de datos (galena.db) y copias de seguridad
+#   instagram_sesion/  sesión del navegador con la cuenta de Instagram del centro
 #
-# Con tarjeta gráfica NVIDIA, quita los comentarios de "deploy" en el servicio ollama.
+# Con tarjeta gráfica NVIDIA (y nvidia-container-toolkit instalado), quita los
+# comentarios de "deploy" en el servicio ollama.
 services:
-  db:
-    image: postgres:16
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: galena
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cambia-esto}
-      POSTGRES_DB: galena
-    volumes:
-      - datos:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U galena"]
-      interval: 5s
-      retries: 10
-
   ollama:
     image: ollama/ollama
     restart: unless-stopped
@@ -39,19 +26,21 @@ services:
 
   app:
     build: .
+    image: galena:latest
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://galena:${POSTGRES_PASSWORD:-cambia-esto}@db:5432/galena
+      DATABASE_URL: sqlite:////app/datos/galena.db
+      COPIAS_CARPETA: /app/datos/copias
       OLLAMA_URL: http://ollama:11434
     depends_on:
-      db:
-        condition: service_healthy
-      ollama:
-        condition: service_started
+      - ollama
     ports:
-      - "8000:8000"
+      - "${PUERTO:-8000}:8000"
+    shm_size: "1gb"          # memoria compartida para el navegador que lee Instagram
+    volumes:
+      - ./datos:/app/datos
+      - ./instagram_sesion:/app/instagram_sesion
 
 volumes:
-  datos:
   modelos:

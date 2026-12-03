@@ -9,7 +9,13 @@ Se abre con doble clic en «Conectar Instagram.bat», en el ordenador de Galena:
 
 Para desconectar (borrar la sesión guardada):
   .venv\\Scripts\\python -m scripts.conectar_instagram --desconectar
+
+Para llevar la sesión a un servidor con Docker (ver DESPLIEGUE_DOCKER.md):
+  --exportar ARCHIVO   guarda la sesión de este ordenador en un archivo
+  --importar ARCHIVO   carga en este equipo la sesión de ese archivo
+El archivo contiene las cookies de la cuenta: bórralo después de usarlo.
 """
+import json
 import argparse
 import importlib.util
 import shutil
@@ -36,6 +42,51 @@ def preparar() -> None:
     subprocess.run([sys.executable, "-m", "playwright", "install", "chromium"], check=True)
 
 
+def exportar(web, archivo: str) -> None:
+    """Guarda las cookies de la sesión (en claro) y el nombre de la cuenta en un archivo."""
+    marca = web.sesion()
+    if not marca or not web.playwright_instalado():
+        sys.exit("Este ordenador no tiene una sesión de Instagram. Abre antes «Conectar Instagram».")
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        ctx = pw.chromium.launch_persistent_context(str(web.CARPETA), headless=True, locale="es-ES")
+        try:
+            cookies = [c for c in ctx.cookies() if "instagram.com" in c.get("domain", "")]
+        finally:
+            ctx.close()
+    if not any(c["name"] == "sessionid" for c in cookies):
+        sys.exit("La sesión de Instagram ha caducado. Abre «Conectar Instagram» y vuelve a iniciar sesión.")
+    with open(archivo, "w", encoding="utf-8") as f:
+        json.dump({"usuario": marca.get("usuario", ""), "cookies": cookies}, f)
+    print(f"Sesión de @{marca.get('usuario', '')} guardada en {archivo}. Contiene las cookies de la cuenta: no lo compartas.")
+
+
+def importar(web, archivo: str) -> None:
+    """Carga en este equipo una sesión exportada con --exportar."""
+    try:
+        with open(archivo, encoding="utf-8") as f:
+            datos = json.load(f)
+        cookies, usuario = datos["cookies"], datos["usuario"]
+    except (OSError, ValueError, KeyError):
+        sys.exit(f"No se puede leer {archivo}. Tiene que ser el archivo creado con --exportar.")
+    if not web.playwright_instalado():
+        sys.exit("Falta el navegador en este equipo (Playwright).")
+    from playwright.sync_api import sync_playwright
+    web.CARPETA.mkdir(exist_ok=True)
+    with sync_playwright() as pw:
+        ctx = pw.chromium.launch_persistent_context(str(web.CARPETA), headless=True, locale="es-ES")
+        try:
+            ctx.clear_cookies()
+            ctx.add_cookies(cookies)
+            ok = any(c["name"] == "sessionid" for c in ctx.cookies())
+        finally:
+            ctx.close()
+    if not ok:
+        sys.exit("El archivo no tiene una sesión de Instagram válida.")
+    web.guardar_marca(usuario)
+    print(f"Listo: Galena leerá Instagram con la sesión de @{usuario}.")
+
+
 def main() -> None:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -43,12 +94,20 @@ def main() -> None:
         pass
     p = argparse.ArgumentParser(description="Conecta Galena con Instagram mediante el navegador.")
     p.add_argument("--desconectar", action="store_true", help="borra la sesión guardada")
+    p.add_argument("--exportar", metavar="ARCHIVO", help="guarda la sesión en un archivo para llevarla a otro equipo")
+    p.add_argument("--importar", metavar="ARCHIVO", help="carga la sesión de un archivo exportado en otro equipo")
     args = p.parse_args()
 
     from app import instagram_web as web
     if args.desconectar:
         shutil.rmtree(web.CARPETA, ignore_errors=True)
         print("Sesión de Instagram borrada de este ordenador.")
+        return
+    if args.exportar:
+        exportar(web, args.exportar)
+        return
+    if args.importar:
+        importar(web, args.importar)
         return
 
     print("=== Conectar Galena con Instagram ===")

@@ -20,6 +20,8 @@ Antes de usarlo con una clase entera, mide si el equipo aguanta con la **prueba 
 
 Para cambiar de modelo, abre el archivo `.env` de la carpeta de Galena con el Bloc de notas y cambia la línea `IA_MODELO_BASE`. La próxima vez que lo abras, se descargará y la IA de Galena se reconstruirá sobre él.
 
+> **¿Servidor del centro con Docker?** Sigue [DESPLIEGUE_DOCKER.md](DESPLIEGUE_DOCKER.md) en lugar de esta guía.
+
 ## Instalación (solo la primera vez)
 
 **1. Instala Ollama**, el motor libre que ejecuta la IA en el equipo. Descárgalo de https://ollama.com/download e instálalo como cualquier otro programa. En Linux (por ejemplo LliureX) se instala escribiendo en una terminal:

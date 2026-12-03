@@ -13,3 +13,8 @@ ollama
 modelos
 # Sesión del navegador de Instagram (contiene cookies)
 instagram_sesion/
+datos
+traslado
+desplegar.sh
+*.bat
+*.command

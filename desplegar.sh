@@ -1,0 +1,62 @@
+#!/bin/sh
+# Instala o actualiza Galena en un servidor con Docker (ver DESPLIEGUE_DOCKER.md).
+#   ./desplegar.sh              instala o actualiza
+#   ./desplegar.sh gemma3:12b   igual, eligiendo el modelo base de la IA (solo la primera vez)
+set -e
+cd "$(dirname "$0")"
+
+if ! docker compose version >/dev/null 2>&1; then
+  echo "Falta Docker con «docker compose». Instálalo (o pide permiso para usarlo) y vuelve a ejecutar."
+  exit 1
+fi
+
+# 1. Configuración (.env), solo la primera vez
+if [ ! -f .env ]; then
+  cp .env.example .env
+  clave=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48)
+  sed -i "s/^SECRET_KEY=.*/SECRET_KEY=$clave/" .env
+  [ -n "$1" ] && sed -i "s/^IA_MODELO_BASE=.*/IA_MODELO_BASE=$1/" .env
+  echo "Creado .env (modelo base: $(grep '^IA_MODELO_BASE=' .env | cut -d= -f2))."
+fi
+mkdir -p datos instagram_sesion
+
+# 2. Datos traídos del ordenador anterior (carpeta «traslado»)
+if [ -f traslado/galena.db ]; then
+  if [ -f datos/galena.db ]; then
+    echo "AVISO: ya hay una base de datos en datos/. No se sustituye por la de traslado/."
+    echo "       Si quieres usar la de traslado/, para Galena (docker compose down), borra datos/galena.db y vuelve a ejecutar."
+  else
+    mv traslado/galena.db datos/galena.db
+    echo "Base de datos del ordenador anterior colocada en datos/."
+  fi
+fi
+
+# 3. Construir y arrancar
+docker compose up -d --build
+
+# 4. IA propia (la primera vez descarga el modelo base: varios GB)
+echo "Preparando la IA de Galena (la primera vez tarda: descarga el modelo)…"
+i=0
+until docker compose exec -T -u galena app python3 -m scripts.preparar_ia; do
+  i=$((i + 1))
+  [ $i -ge 10 ] && { echo "No se ha podido preparar la IA. Mira: docker compose logs ollama"; exit 1; }
+  sleep 5
+done
+
+# 5. Sesión de Instagram traída del ordenador anterior
+if [ -f traslado/instagram_sesion.json ]; then
+  cp traslado/instagram_sesion.json datos/.instagram_sesion.json && chmod 644 datos/.instagram_sesion.json
+  if docker compose exec -T -u galena app python3 -m scripts.conectar_instagram --importar /app/datos/.instagram_sesion.json; then
+    rm -f traslado/instagram_sesion.json
+  fi
+  rm -f datos/.instagram_sesion.json
+fi
+
+# 6. Dirección para entrar
+ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+puerto=$(grep '^PUERTO=' .env | cut -d= -f2); puerto=${puerto:-8000}
+echo
+echo "Galena está funcionando. Desde los ordenadores del centro: http://${ip:-IP-DEL-SERVIDOR}:$puerto"
+codigo=$(docker compose logs app 2>/dev/null | grep -o 'código de configuración inicial [0-9]*' | tail -1 | awk '{print $NF}')
+[ -n "$codigo" ] && echo "Primera vez: en esa dirección crea la cuenta del profesorado con el código $codigo"
+exit 0

@@ -221,3 +221,31 @@ def test_entrega_con_navegador_mira_las_imagenes(monkeypatch):
     assert "Lo que se ve en la imagen (portada del vídeo)" in cuenta["ficha"]
     assert "Galena ha mirado las imágenes de las 2 más recientes" in cuenta["ficha"]
     c.put("/api/instagram/modo", json={"modo": "meta"}, headers=tp)
+
+
+def test_sesion_se_lleva_a_otro_equipo(falso_instagram, tmp_path, monkeypatch):
+    """--exportar en el ordenador y --importar en el servidor (despliegue con Docker)."""
+    from playwright.sync_api import sync_playwright
+    from scripts import conectar_instagram as ci
+    with sync_playwright() as p:  # ordenador con la sesión iniciada
+        ctx = p.chromium.launch_persistent_context(str(web.CARPETA), headless=True)
+        ctx.add_cookies([{"name": "sessionid", "value": "s3cr3t", "domain": ".instagram.com", "path": "/", "secure": True, "expires": 2000000000},
+                         {"name": "otra", "value": "x", "domain": ".ejemplo.com", "path": "/", "expires": 2000000000}])
+        ctx.close()
+    web.guardar_marca("galena_centro")
+    archivo = tmp_path / "instagram_sesion.json"
+    ci.exportar(web, str(archivo))
+    datos = json.loads(archivo.read_text(encoding="utf-8"))
+    assert datos["usuario"] == "galena_centro" and [c["name"] for c in datos["cookies"]] == ["sessionid"]
+
+    monkeypatch.setattr(web, "CARPETA", tmp_path / "servidor")  # el servidor, sin sesión
+    monkeypatch.setattr(web, "MARCA", tmp_path / "servidor" / "galena_sesion.json")
+    assert web.sesion() is None
+    ci.importar(web, str(archivo))
+    assert web.sesion()["usuario"] == "galena_centro"
+    with sync_playwright() as p:
+        ctx = p.chromium.launch_persistent_context(str(web.CARPETA), headless=True)
+        assert {c["name"]: c["value"] for c in ctx.cookies()} == {"sessionid": "s3cr3t"}
+        ctx.close()
+    with pytest.raises(SystemExit):
+        ci.importar(web, str(tmp_path / "no_existe.json"))
