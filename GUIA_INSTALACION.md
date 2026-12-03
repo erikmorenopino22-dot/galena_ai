@@ -28,7 +28,7 @@ Para cambiar de modelo, abre el archivo `.env` de la carpeta de Galena con el Bl
 curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-**2. Instala Python** si el equipo no lo tiene.
+**2. Instala Python** (3.10 o más reciente) si el equipo no lo tiene.
 
 - **Windows:** descárgalo de https://www.python.org/downloads/. En la primera pantalla del instalador, **marca la casilla "Add python.exe to PATH"**.
 - **Mac:** descárgalo de la misma página.

@@ -20,6 +20,14 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    print("Galena necesita Python 3.10 o más reciente, y este equipo tiene Python "
+          f"{sys.version_info.major}.{sys.version_info.minor}.")
+    print("Instala la versión actual desde https://www.python.org/downloads/ , borra la carpeta .venv "
+          "de Galena y vuelve a abrirla.")
+    input("\nPulsa Intro para cerrar esta ventana.")
+    sys.exit(1)
+
 RAIZ = Path(__file__).resolve().parent
 os.chdir(RAIZ)
 try:

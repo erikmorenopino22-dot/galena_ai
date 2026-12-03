@@ -22,7 +22,7 @@ if not defined PY (
 rem ---- Entorno y librerias (solo la primera vez) ----
 if not exist ".venv\Scripts\python.exe" (
   echo Preparando Galena por primera vez. Puede tardar unos minutos...
-  %PY% -m venv .venv || ( echo No se ha podido crear el entorno de Python. & pause & exit /b 1 )
+  %PY% -m venv .venv || ( echo. & echo No se ha podido crear el entorno de Python. & echo Instala Python desde https://www.python.org/downloads/ marcando "Add python.exe to PATH". & echo Si ya lo tienes, puede que Windows este usando el acceso directo de la Microsoft Store: & echo desactivalo en Configuracion, Aplicaciones, Alias de ejecucion de aplicaciones. & pause & exit /b 1 )
 )
 if not exist ".venv\instalado.txt" (
   ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements.txt || ( echo No se han podido instalar las librerias. Comprueba la conexion a internet. & pause & exit /b 1 )
