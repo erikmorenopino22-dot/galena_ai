@@ -181,7 +181,7 @@ function vistaLogin() {
       campo("lPin", "PIN", { type: "password", inputmode: "numeric", pattern: "[0-9]*", maxlength: "8", autocomplete: "current-password", required: true }, "De 4 a 8 números. La primera vez que entras, el PIN que escribas será el tuyo."));
   } else {
     caja.append(
-      campo("lEmail", "Correo", { type: "email", autocomplete: "username", required: true }),
+      campo("lEmail", "Usuario", { type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false", required: true }),
       campo("lPass", "Contraseña", { type: "password", autocomplete: "current-password", required: true }));
   }
   const btn = el("button", { class: "btn primary", onclick: async () => {

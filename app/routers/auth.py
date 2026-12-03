@@ -14,12 +14,13 @@ router = APIRouter(prefix="/api", tags=["acceso"])
 
 @router.post("/profe/login", response_model=Token)
 def login_profe(datos: LoginProfe, db: Session = Depends(get_db)):
-    clave = "profe:" + datos.email.lower()
+    usuario = datos.email.strip().lower()  # usuario o correo
+    clave = "profe:" + usuario
     comprobar_bloqueo(clave)
-    p = db.scalar(select(Profesor).where(func.lower(Profesor.email) == datos.email.lower()))
+    p = db.scalar(select(Profesor).where(func.lower(Profesor.email) == usuario))
     if not p or not verificar_secreto(datos.password, p.password_hash):
         registrar_fallo(clave)
-        raise HTTPException(401, "El correo o la contraseña no son correctos.")
+        raise HTTPException(401, "El usuario o la contraseña no son correctos.")
     limpiar_fallos(clave)
     return Token(token=crear_token("profe", p.id), rol="profe", nombre=p.nombre)
 
