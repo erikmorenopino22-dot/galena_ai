@@ -52,4 +52,27 @@ datos = leer_valoracion(texto)
 print(f"Tiempo: {dt:.1f} s · caracteres: {len(texto)} · cortada por longitud: {cortada} · criterios válidos: {len(datos['criterios'])} de {n}")
 print("\n--- Principio de la respuesta ---\n" + texto[:700])
 print("\n--- Final de la respuesta ---\n" + texto[-300:])
-print("\nRESULTADO:", "BIEN" if len(datos["criterios"]) == n else "INCOMPLETA: copia todo lo de arriba y envíamelo")
+print("\nRESULTADO del grupo suelto:", "BIEN" if len(datos["criterios"]) == n else "INCOMPLETA: copia todo lo de arriba y envíamelo")
+
+# ---- Prueba completa: como al entregar de verdad (ficha larga, todos los criterios, grupos a la vez) ----
+from app import valoracion
+from app.llm import ErrorIA
+
+posts = " ".join(f"{i}) Publicación del día {i}: «Hoy en la farmacia te recomendamos revisar tu botiquín antes del invierno. "
+                 f"Pregunta a tu farmacéutico, consulta sin compromiso. #farmacia #salud #valencia #consejos». "
+                 f"Imagen: mostrador de farmacia con productos de dermocosmética ordenados por gamas, luz cálida, texto superpuesto. "
+                 f"Likes: {20 + i}, comentarios: {i % 4}." for i in range(1, 13))
+ficha_larga = ficha + " " + posts
+para = [{"apartado": "Enlace de la cuenta", "texto": "https://www.instagram.com/farmacia_demo/"},
+        {"apartado": "Datos leídos de Instagram", "texto": ficha_larga}]
+todos = [r for r in caso["rubrica"]]
+print(f"\nPrueba completa: {len([r for r in todos if not r.get('manual')])} criterios, ficha de {len(ficha_larga)} caracteres, "
+      f"{s.ia_paralelo} peticiones a la vez en grupos de {s.ia_lote_eval}…")
+t0 = time.time()
+try:
+    res = valoracion.evaluar(ia, todos, lambda l: prompts.evaluacion(caso["titulo"], l, para, "", "es", tipo="cuenta"),
+                             lambda h, tot: print(f"  grupo {h} de {tot} listo a los {time.time() - t0:.0f} s"))
+    print(f"RESULTADO de la prueba completa: BIEN, {len(res['criterios'])} criterios en {time.time() - t0:.0f} s")
+except ErrorIA as e:
+    print(f"RESULTADO de la prueba completa: FALLA tras {time.time() - t0:.0f} s: {e}")
+    print("Copia también las líneas «[Galena]» de arriba, si hay.")
