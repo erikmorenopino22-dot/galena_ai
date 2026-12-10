@@ -113,6 +113,11 @@ def test_flujo_completo(entorno):
     # Entregada: ya no se puede cambiar
     assert c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["", "", ""]}, headers=h).status_code == 409
 
+    # La barra de progreso: al terminar marca 100 y solo la ve su dueño
+    p = c.get(f"/api/sesiones/{s['id']}/progreso", headers=h).json()
+    assert p == {"activo": False, "porcentaje": 100, "texto": "Listo"}
+    assert c.get(f"/api/sesiones/{s['id']}/progreso", headers=auth(entorno["b"])).status_code == 404
+
     lista = c.get("/api/entregas?estado=entregada", headers=auth(entorno["profe"])).json()
     assert any(e["id"] == s["id"] and e["alias"] == "Lucía" and e["caso_id"] == ACT and e["nota"]["total"] == 2 for e in lista)
 

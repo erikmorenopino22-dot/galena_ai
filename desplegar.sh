@@ -1,7 +1,8 @@
 #!/bin/sh
 # Instala o actualiza Galena en un servidor con Docker (ver DESPLIEGUE_DOCKER.md).
 #   ./desplegar.sh              instala o actualiza
-#   ./desplegar.sh gemma3:12b   igual, eligiendo el modelo base de la IA (solo la primera vez)
+#   ./desplegar.sh gemma4:26b   igual, eligiendo el modelo base de la IA (solo la primera vez)
+#   Sin indicar modelo, si este servidor tiene una tarjeta NVIDIA, elige el que cabe en ella.
 set -e
 cd "$(dirname "$0")"
 
@@ -15,7 +16,14 @@ if [ ! -f .env ]; then
   cp .env.example .env
   clave=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48)
   sed -i "s/^SECRET_KEY=.*/SECRET_KEY=$clave/" .env
-  [ -n "$1" ] && sed -i "s/^IA_MODELO_BASE=.*/IA_MODELO_BASE=$1/" .env
+  modelo="$1"
+  if [ -z "$modelo" ] && command -v nvidia-smi >/dev/null 2>&1; then
+    mb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1)
+    case "$mb" in ''|*[!0-9]*) mb=0 ;; esac
+    if   [ "$mb" -ge 20000 ]; then modelo="gemma4:26b"
+    elif [ "$mb" -ge 10000 ]; then modelo="gemma4:12b"; fi
+  fi
+  [ -n "$modelo" ] && sed -i "s/^IA_MODELO_BASE=.*/IA_MODELO_BASE=$modelo/" .env
   echo "Creado .env (modelo base: $(grep '^IA_MODELO_BASE=' .env | cut -d= -f2))."
 fi
 mkdir -p datos instagram_sesion

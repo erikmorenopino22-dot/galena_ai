@@ -10,9 +10,13 @@ La IA es lo que más recursos consume. Elige el modelo según el equipo:
 
 | Equipo | Modelo recomendado | Para cuánta gente a la vez |
 |---|---|---|
-| Sin tarjeta gráfica, 16 GB de RAM | `gemma3:4b` | 2 o 3 personas. Respuestas de 10 a 30 segundos |
-| Tarjeta gráfica con 12 a 16 GB, o Mac con chip M y 16 GB o más | `gemma3:12b` (el que viene por defecto) | Un grupo entero, con alguna espera |
-| Tarjeta gráfica con 24 GB | `gemma3:27b` | Un grupo entero, con más calidad |
+| Sin tarjeta gráfica, 16 GB de RAM | `gemma4:e4b` (o `gemma3:4b`, aún más ligero) | 2 o 3 personas. Respuestas de 10 a 30 segundos |
+| Tarjeta gráfica con 12 a 16 GB, o Mac con chip M y 16 GB o más | `gemma4:12b` (el que viene por defecto) | Un grupo entero, con alguna espera |
+| Tarjeta gráfica con 24 GB | `gemma4:26b` | Un grupo entero, con la mejor calidad y la mayor velocidad |
+
+`gemma4:26b` es la mejor opción si el equipo tiene memoria de sobra en la tarjeta: es un modelo «de expertos» que solo usa 4.000 de sus 26.000 millones de parámetros por cada palabra, así que piensa con la calidad de uno grande y responde casi tan deprisa como uno pequeño. Ocupa unos 18 GB y **tiene que caber entero en la memoria de la tarjeta**: si no cabe, se reparte con el procesador y se vuelve muy lento. Hace falta una versión reciente de Ollama (actualízalo desde https://ollama.com/download).
+
+Si el ordenador tiene tarjeta gráfica NVIDIA y usabas un modelo `gemma3`, Galena te propondrá una sola vez, al abrirse, cambiar al `gemma4` que cabe en ella.
 
 Además, unos 20 GB libres en el disco (13 GB con el modelo por defecto, más margen para copias y datos).
 
@@ -79,7 +83,7 @@ Al valorar, Galena explica cada criterio paso a paso (qué ha mirado, qué ha en
 
 **"La IA de Galena no está en marcha".** Cierra Galena y vuelve a abrirla con el lanzador. Si sigue igual, abre Ollama desde el menú de aplicaciones.
 
-**Las respuestas tardan mucho.** El equipo va justo para el modelo o hay mucha gente a la vez. Prueba con `gemma3:4b`, o usa un equipo con tarjeta gráfica.
+**Las respuestas tardan mucho.** El equipo va justo para el modelo o hay mucha gente a la vez. Prueba con `gemma4:e4b` o `gemma3:4b`, o usa un equipo con tarjeta gráfica.
 
 **"El puerto 8000 ya está en uso".** Galena ya está abierta en otra ventana. Si no, cambia `PUERTO` en el archivo `.env`.
 

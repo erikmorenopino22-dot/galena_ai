@@ -9,7 +9,7 @@ El alumnado y el profesorado entran desde cualquier ordenador de la red del cent
 ## Qué necesita el servidor
 
 - Linux con **Docker** y **Docker Compose** (`docker compose version` tiene que responder).
-- **Internet**: para descargar las imágenes y el modelo de IA (unos 3 GB con `gemma3:4b`), y para leer Instagram.
+- **Internet**: para descargar las imágenes y el modelo de IA (de 3 a 18 GB según el modelo), y para leer Instagram.
 - **Memoria**: 8 GB de RAM como mínimo; 16 GB van mejor. Con tarjeta gráfica NVIDIA, la IA va mucho más rápida (ver más abajo).
 - **Disco**: unos 15 GB libres.
 - Que los ordenadores del centro puedan llegar al **puerto 8000** del servidor (si hay cortafuegos, ábrelo).
@@ -68,7 +68,7 @@ La primera vez tarda (descargas de varios GB). Al terminar, muestra la direcció
 
 El profesorado entra con **el mismo usuario y contraseña** que en el ordenador. Si instalas sin la carpeta `traslado`, Galena empieza vacía y el script muestra un **código** para crear la cuenta del profesorado.
 
-Para elegir otro modelo la primera vez, ponlo después del script: `./desplegar.sh gemma3:12b`.
+Para elegir otro modelo la primera vez, ponlo después del script: `./desplegar.sh gemma4:26b`. Si no pones ninguno y el servidor tiene tarjeta NVIDIA, el script elige el que cabe en ella (`gemma4:26b` con 20 GB o más, `gemma4:12b` con 10 GB o más).
 
 ### 5. Borrar las copias del traslado
 
@@ -99,7 +99,7 @@ Conviene llevar de vez en cuando la carpeta `datos/copias` a otro equipo.
 2. En `docker-compose.yml`, quita los `#` del bloque `deploy` del servicio `ollama`.
 3. Ejecuta `docker compose up -d`.
 
-Con tarjeta gráfica puedes usar un modelo mejor: pon `IA_MODELO_BASE=gemma3:12b` en `.env` y ejecuta `./desplegar.sh`.
+Con tarjeta gráfica puedes usar un modelo mejor: pon `IA_MODELO_BASE=gemma4:26b` (24 GB de tarjeta; es el más rápido de los grandes porque solo activa 4.000 de sus 26.000 millones de parámetros) o `gemma4:12b` en `.env` y ejecuta `./desplegar.sh`. El modelo tiene que caber entero en la memoria de la tarjeta, y Ollama tiene que ser una versión reciente.
 
 ## La IA en otro equipo (con tarjeta gráfica)
 
@@ -154,5 +154,5 @@ Si en **Grupos** aparece el aviso rojo «La sesión de Instagram de Galena está
 
 - **«permission denied» al usar Docker**: usa `sudo` delante, o pide que añadan tu usuario al grupo `docker`.
 - **No se abre la dirección desde otro ordenador**: comprueba que el servidor responde en el puerto 8000 y que el cortafuegos lo permite. Por ejemplo, con `ufw` escribe `sudo ufw allow 8000/tcp`.
-- **La IA tarda mucho o no responde**: mira `docker compose logs ollama`. Sin tarjeta gráfica, usa `gemma3:4b`.
+- **La IA tarda mucho o no responde**: mira `docker compose logs ollama`. Sin tarjeta gráfica, usa `gemma4:e4b` o `gemma3:4b`.
 - **El dictado por voz no funciona**: los navegadores solo dejan usar el micrófono en páginas `https`. El resto de Galena funciona igual. Si el centro tiene un certificado, se puede poner un proxy `https` (por ejemplo Caddy o Nginx) delante del puerto 8000.

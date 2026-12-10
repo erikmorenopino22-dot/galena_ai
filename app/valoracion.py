@@ -1,4 +1,5 @@
 """Piezas de la valoración que comparten la entrega del alumno y el evaluador de la profesora."""
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
@@ -17,14 +18,27 @@ def en_paralelo(funcion, trabajos: list) -> list:
         return list(ex.map(funcion, trabajos))
 
 
-def mirar_imagenes(datos: dict, imagenes: list[dict]) -> None:
+def mirar_imagenes(datos: dict, imagenes: list[dict], avance=None) -> None:
     """Galena describe las imágenes por lotes y lo añade a cada publicación (y a «foto_perfil»).
-    La descripción se guarda; las imágenes no. «publicacion» = -1 es la foto de perfil."""
+    La descripción se guarda; las imágenes no. «publicacion» = -1 es la foto de perfil.
+    «avance(hechos, total)», si se da, se llama cada vez que termina un lote."""
     pubs = datos["publicaciones"]
     validas = [x for x in imagenes if x["publicacion"] < len(pubs)]
     lotes = [validas[i:i + LOTE_IMAGENES] for i in range(0, len(validas), LOTE_IMAGENES)]
 
+    hechos = [0]
+    candado = threading.Lock()
+
     def describir(lote):
+        try:
+            return _describir(lote)
+        finally:
+            if avance:
+                with candado:
+                    hechos[0] += 1
+                    avance(hechos[0], len(lotes))
+
+    def _describir(lote):
         que = [{"tipo": "foto de perfil de la cuenta", "texto": "(es la foto de perfil)"} if x["publicacion"] < 0
                else pubs[x["publicacion"]] for x in lote]
         return get_ia().describir_imagenes([x["b64"] for x in lote], prompts.describir_imagenes(que))
@@ -39,22 +53,31 @@ def mirar_imagenes(datos: dict, imagenes: list[dict]) -> None:
                 pubs[x["publicacion"]]["imagen"] = d[:600]
 
 
-def evaluar(ia, rubrica: list[dict], construir_prompt) -> dict:
+def evaluar(ia, rubrica: list[dict], construir_prompt, avance=None) -> dict:
     """Pide a la IA la valoración de los criterios que puede valorar ella (no los «manual»).
 
     En lugar de una sola petición enorme con los 20 o 25 criterios, los reparte en lotes pequeños que
     se hacen a la vez: cada respuesta es corta (no se corta a mitad ni agota la memoria de la IA) y el
-    tiempo total es el de un lote. Si algún criterio no llega, se vuelve a pedir solo ese."""
+    tiempo total es el de un lote. Si algún criterio no llega, se vuelve a pedir solo ese.
+    «avance(hechos, total)», si se da, se llama cada vez que termina un lote."""
     s = get_settings()
     por_valorar = [r for r in rubrica if not r.get("manual")]
     tam = max(1, s.ia_lote_eval)
     lotes = [por_valorar[i:i + tam] for i in range(0, len(por_valorar), tam)]
+
+    cuenta = {"hechos": 0, "total": len(lotes)}
+    candado = threading.Lock()
 
     def pedir(lote):
         try:
             return ia.evaluar(construir_prompt(lote))
         except ErrorIA as e:
             return e
+        finally:
+            if avance:
+                with candado:
+                    cuenta["hechos"] += 1
+                    avance(cuenta["hechos"], cuenta["total"])
 
     criterios: dict[str, dict] = {}
     fortalezas: list[str] = []
@@ -75,6 +98,7 @@ def evaluar(ia, rubrica: list[dict], construir_prompt) -> dict:
         if not faltan:
             break
         lotes = [faltan[i:i + tam] for i in range(0, len(faltan), tam)]
+        cuenta["total"] += len(lotes)
     else:
         raise error or ErrorIA("La valoración no ha llegado completa. Pulsa otra vez en Entregar.")
     return {"criterios": list(criterios.values()), "fortalezas": " ".join(fortalezas[:2]), "mejorar": " ".join(mejorar[:2])}

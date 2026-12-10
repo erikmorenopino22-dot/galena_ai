@@ -148,6 +148,55 @@ def descargar_modelo(modelo):
     print("  Descargado.             ")
 
 
+def memoria_grafica_mb():
+    """Memoria de la tarjeta gráfica NVIDIA de este equipo (0 si no hay o no se puede saber)."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+        return max((int(x) for x in r.stdout.split() if x.isdigit()), default=0)
+    except Exception:
+        return 0
+
+
+def modelo_recomendado(mb):
+    if mb >= 20000:
+        return "gemma4:26b", "unos 18 GB"
+    if mb >= 10000:
+        return "gemma4:12b", "unos 8 GB"
+    if mb >= 6000:
+        return "gemma4:e4b", "unos 7 GB"
+    return None, ""
+
+
+def ofrecer_modelo_mejor():
+    """Una sola vez, si el equipo tiene tarjeta gráfica NVIDIA y Galena usa un modelo más antiguo, ofrece
+    el de la familia Gemma 4 que cabe en ella (más capaz y, el grande, más rápido). Lo apunta en .env."""
+    if cfg.ollama_url.rstrip("/") not in ("http://localhost:11434", "http://127.0.0.1:11434"):
+        return  # la IA está en otro equipo: ahí se elige el modelo
+    texto = env.read_text(encoding="utf-8")
+    if "IA_MODELO_OFRECIDO" in texto or not cfg.ia_modelo_base.startswith("gemma3"):
+        return
+    nuevo, peso = modelo_recomendado(memoria_grafica_mb())
+    with env.open("a", encoding="utf-8") as f:
+        f.write("\nIA_MODELO_OFRECIDO=1\n")  # no se vuelve a preguntar
+    if not nuevo:
+        return
+    print(f"\nEste equipo tiene una tarjeta gráfica que permite un modelo mejor: «{nuevo}» ({peso} de descarga).")
+    print(f"Ahora Galena usa «{cfg.ia_modelo_base}». El nuevo entiende mejor las imágenes y el español.")
+    try:
+        r = input("¿Cambiar a «" + nuevo + "»? Se descarga una vez. [S/n] ").strip().lower()
+    except EOFError:
+        return
+    if r in ("", "s", "si", "sí", "y"):
+        import re as _re
+        texto = env.read_text(encoding="utf-8")
+        env.write_text(_re.sub(r"^IA_MODELO_BASE=.*$", "IA_MODELO_BASE=" + nuevo, texto, flags=_re.M), encoding="utf-8")
+        from app import config as _config
+        _config.get_settings.cache_clear()
+        globals()["cfg"] = _config.get_settings()
+        print(f"Hecho: Galena usará «{nuevo}».")
+
+
 if cfg.llm_provider != "fake":
     titulo("Preparando la IA de Galena")
     if not ollama_activo():
@@ -171,6 +220,7 @@ if cfg.llm_provider != "fake":
             print("El motor de IA no ha arrancado. Abre Ollama desde el menú de aplicaciones y vuelve a abrir Galena.")
             esperar_y_salir()
 
+    ofrecer_modelo_mejor()
     instalados = set()
     for m in ollama_get("/api/tags").get("models", []):
         instalados |= {m["name"], m["name"].removesuffix(":latest")}

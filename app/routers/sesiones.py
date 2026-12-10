@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import instagram, instagram_web, prompts
+from .. import instagram, instagram_web, progreso, prompts
 from ..config import get_settings
 from ..valoracion import evaluar, mirar_imagenes as describir_imagenes, resumen, valorar
 from ..db import get_db
@@ -39,7 +39,7 @@ def cuenta(s: Sesion) -> dict | None:
     return None
 
 
-def _leer_cuenta(db: Session, s: Sesion, mirar_imagenes: bool = False) -> dict:
+def _leer_cuenta(db: Session, s: Sesion, mirar_imagenes: bool = False, avanzar: bool = False) -> dict:
     """Lee la cuenta del enlace entregado y guarda lo leído en la entrega.
     Con mirar_imagenes (al entregar), Galena mira además las imágenes de las publicaciones
     más recientes, si el método de lectura las trae (navegador)."""
@@ -47,13 +47,17 @@ def _leer_cuenta(db: Session, s: Sesion, mirar_imagenes: bool = False) -> dict:
     if not enlace.strip():
         raise HTTPException(409, "Pega primero el enlace de tu cuenta de Instagram.")
     n = get_settings().instagram_imagenes
+    if avanzar:
+        progreso.poner(s.id, 3, "Leyendo tu cuenta de Instagram…")
     try:
         datos = copy.deepcopy(instagram.leer(db, enlace, rutas_instagram.cliente_http, imagenes=n))
     except instagram.ErrorInstagram as e:
         raise HTTPException(400, str(e))
     imagenes = datos.pop("imagenes_b64", None) or []
+    if avanzar:
+        progreso.poner(s.id, 25, "Cuenta leída")
     if mirar_imagenes and imagenes:
-        describir_imagenes(datos, imagenes)
+        describir_imagenes(datos, imagenes, progreso.tramo(s.id, 25, 45, "Mirando las imágenes ({hechos} de {total})…") if avanzar else None)
     leida = {"r": "cuenta", "datos": datos, "ficha": instagram.ficha(datos)}
     s.mensajes = [m for m in s.mensajes if m.get("r") != "cuenta"] + [leida]
     db.commit()
@@ -96,7 +100,7 @@ def _para_galena(db: Session, s: Sesion, releer: bool) -> list[dict]:
         raise HTTPException(400, str(e))
     previa = cuenta(s)
     if releer or not previa or previa["datos"]["usuario"].lower() != usuario.lower():
-        previa = _leer_cuenta(db, s, mirar_imagenes=releer)
+        previa = _leer_cuenta(db, s, mirar_imagenes=releer, avanzar=releer)
     return [{"apartado": "Enlace de la cuenta", "texto": campos(s)[0]["texto"]},
             {"apartado": f"Datos leídos de Instagram ({previa['datos']['leida'][:10]})", "texto": previa["ficha"]}]
 
@@ -296,17 +300,27 @@ def publicar(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session 
         raise HTTPException(409, "Esta actividad no es de comunidad.")
     if hilo(s):
         raise HTTPException(409, "Galena ya ha leído tu publicación.")
+    progreso.iniciar(s.id, "Leyendo tu publicación…")
+    try:
+        return _publicar(db, s, alumno)
+    finally:
+        progreso.terminar(s.id)
+
+
+def _publicar(db: Session, s: Sesion, alumno: Alumno):
     try:
         pub = copy.deepcopy(instagram_web.leer_publicacion(campos(s)[0]["texto"]))
     except instagram.ErrorInstagram as e:
         raise HTTPException(400, str(e))
     imagen = pub.pop("imagen_b64", None)
     consumir_mensaje_ia(alumno.id)
+    progreso.poner(s.id, 35, "Galena está mirando la imagen…")
     if imagen:
         vista = get_ia().describir_imagenes([imagen], prompts.describir_imagenes([pub]))
         if vista and vista[0]:
             pub["imagen"] = vista[0][:600]
     tipos = ["dudas"]
+    progreso.poner(s.id, 65, "Un seguidor está escribiendo un comentario…")
     bruto = get_ia().json(prompts.comentarios(s.caso_titulo, prompts.publicacion_texto(pub), s.caso.personaje, s.idioma, tipos),
                           prompts.ESQUEMA_COMENTARIOS, max_tokens=500)
     lista = []
@@ -363,14 +377,35 @@ def entregar(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session 
         sin = [c["usuario"] for c in h["comentarios"] if not any(r["de"] == "farmacia" for r in c["respuestas"])]
         if sin:
             raise HTTPException(409, "Responde antes a " + ", ".join("@" + u for u in sin) + ".")
+    progreso.iniciar(s.id, "Preparando la evaluación…")
+    try:
+        return _entregar(db, s, alumno)
+    finally:
+        progreso.terminar(s.id)
+
+
+@router.get("/sesiones/{sesion_id}/progreso")
+def ver_progreso(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session = Depends(get_db)):
+    """Cómo va la evaluación en curso (la pantalla lo pregunta cada segundo para pintar la barra)."""
+    s = db.get(Sesion, sesion_id)
+    if not s or s.alumno_id != alumno.id:
+        raise HTTPException(404, "Entrega no encontrada.")
+    return progreso.leer(sesion_id)
+
+
+def _entregar(db: Session, s: Sesion, alumno: Alumno):
     para = _para_galena(db, s, releer=True)  # se evalúa la cuenta tal como está al entregar
     consumir_mensaje_ia(alumno.id)
     indicaciones = s.caso.personaje or ""
     motivo = propuesta(s)
     if motivo:  # actividad de mejora: Galena tiene en cuenta qué fallaba en la valoración anterior
         indicaciones = (indicaciones + "\n\n" + prompts.prompt_mejora(motivo["origen_titulo"], motivo["criterios"])).strip()
+    desde = 45 if s.caso.tipo == "cuenta" else 5
+    progreso.poner(s.id, desde, "Galena está puntuando los criterios…")
     bruto = evaluar(get_ia(), s.rubrica, lambda lote: prompts.evaluacion(
-        s.caso_titulo, lote, para, indicaciones, s.idioma, tipo=s.caso.tipo or "entrega"))
+        s.caso_titulo, lote, para, indicaciones, s.idioma, tipo=s.caso.tipo or "entrega"),
+        progreso.tramo(s.id, desde, 95, "Puntuando los criterios ({hechos} de {total} grupos)…"))
+    progreso.poner(s.id, 96, "Preparando tus puntos a mejorar…")
 
     s.propuesta_ia = valorar(s.rubrica, bruto)
     s.estado = "entregada"

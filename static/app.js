@@ -233,6 +233,13 @@ async function empezar(casoId) {
 }
 
 let temporizador = null, sucio = false;
+function pintarProgreso() {
+  const b = $("#barraProgreso"); if (!b || !S.progreso) return;
+  const p = Math.max(1, Math.min(100, Math.round(S.progreso.porcentaje)));
+  b.setAttribute("aria-valuenow", String(p));
+  b.querySelector("i").style.width = p + "%";
+  const x = $("#progresoTexto"); if (x) x.textContent = `${p} % · ${S.progreso.texto || "Empezando…"}`;
+}
 function lineaEstado(t) { const l = $("#estadoLinea"); if (l) l.textContent = t; }
 async function guardarBorrador() {
   clearTimeout(temporizador); temporizador = null;
@@ -254,13 +261,27 @@ async function accionIA(tipo) {
     aviso(msg, "error"); linea(msg); return;
   }
   if (!(await guardarBorrador())) return;
-  S.ocupado = true; S.tipoEspera = tipo; aviso(""); render();
+  S.ocupado = true; S.tipoEspera = tipo; S.progreso = { porcentaje: 1, texto: "" }; aviso(""); render();
+  // Mientras la petición larga sigue en marcha, se pregunta cada segundo cómo va para pintar la barra.
+  let vigilando = true;
+  (async () => {
+    while (vigilando) {
+      await new Promise(r => setTimeout(r, 1000));
+      if (!vigilando) break;
+      try {
+        const p = await fetch(`/api/sesiones/${s.id}/progreso`, { headers: { Authorization: "Bearer " + S.token } }).then(r => r.ok ? r.json() : null);
+        if (vigilando && p && p.activo) { S.progreso = p; pintarProgreso(); }
+      } catch (_) { /* un fallo suelto de red no debe romper la espera */ }
+    }
+  })();
   try {
     S.sesion = await api("POST", `/sesiones/${s.id}/${tipo}`);
+    vigilando = false;
     S.ocupado = false; render();
     if (tipo === "publicar") $(".titulo-com")?.scrollIntoView({ behavior: "smooth" });
     else window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
+    vigilando = false;
     S.ocupado = false; render(); aviso(e.message, "error");
     linea(e.message);  // el aviso de arriba puede quedar fuera de la vista: se repite junto a los botones
   }
@@ -343,6 +364,13 @@ function vistaChat() {
       : s.tipo === "comunidad" && s.hilo ? "Cuando hayas resuelto sus dudas, entrega y Galena valorará tus respuestas."
       : s.tipo === "cuenta" ? "Galena leerá tu cuenta tal como está ahora. Puedes volver a evaluarla cuando la mejores."
       : "Se guarda solo mientras escribes. Puedes volver otro día y seguir."));
+  if (S.ocupado && (S.tipoEspera === "terminar" || S.tipoEspera === "publicar")) {
+    const p = Math.max(1, Math.round((S.progreso || {}).porcentaje || 1));
+    esc.append(el("div", { class: "progreso" },
+      el("div", { class: "barra-progreso", id: "barraProgreso", role: "progressbar", "aria-label": "Progreso de la evaluación",
+                  "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(p) }, el("i", { style: `width:${p}%` })),
+      el("p", { class: "progreso-texto", id: "progresoTexto", "aria-live": "off" }, `${p} % · ${(S.progreso || {}).texto || "Empezando…"}`)));
+  }
   return esc;
 }
 function dictar(ta) {

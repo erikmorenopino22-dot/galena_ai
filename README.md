@@ -55,7 +55,7 @@ pytest
 
 ## La IA propia
 
-Al arrancar, el lanzador descarga el modelo base (`IA_MODELO_BASE`, por defecto `gemma3:12b`) y crea sobre él, mediante la API de creación de modelos de Ollama, la IA `galena` (`IA_NOMBRE`), llamada Galena, con su identidad y sus parámetros, definidos en `app/ia_propia.py`. Si la identidad o la base cambian, la reconstruye; si no, la deja como está. `python -m scripts.preparar_ia --modelfile` la muestra en formato Modelfile.
+Al arrancar, el lanzador descarga el modelo base (`IA_MODELO_BASE`, por defecto `gemma4:12b`; `gemma4:26b` es un modelo de expertos que solo activa 4B de 26B parámetros por palabra: mejor calidad y velocidad de modelo pequeño si cabe entero en la tarjeta de 24 GB; el lanzador ofrece una vez el que cabe en la tarjeta NVIDIA del equipo). Las peticiones llevan `think: false` para que los modelos que razonan no gasten la respuesta pensando y crea sobre él, mediante la API de creación de modelos de Ollama, la IA `galena` (`IA_NOMBRE`), llamada Galena, con su identidad y sus parámetros, definidos en `app/ia_propia.py`. Si la identidad o la base cambian, la reconstruye; si no, la deja como está. `python -m scripts.preparar_ia --modelfile` la muestra en formato Modelfile.
 
 Toda la aplicación usa solo esa IA. La valoración se pide con salida JSON restringida a un esquema (`ESQUEMA_VALORACION` en `prompts.py`) y se reintenta una vez si el modelo no lo respeta. Para atender varias peticiones a la vez, el lanzador arranca Ollama con `OLLAMA_NUM_PARALLEL=4`.
 
@@ -87,7 +87,7 @@ Una actividad puede ser de tipo `entrega` (el alumno escribe por apartados), `cu
 
 ## Lectura de Instagram con navegador
 
-Es el método que usa Galena (`ajustes.instagram.modo`; la pantalla ya no ofrece la API de Meta, cuyo código se conserva en `app/instagram.py` y solo se usa si `modo` vale `meta`). `app/instagram_web.py` abre Chromium con Playwright (`launch_persistent_context` sobre `instagram_sesion/`, sin ventana), entra en `https://www.instagram.com/<usuario>/` con la sesión que una persona inició a mano con `scripts/conectar_instagram.py`, y recoge las respuestas JSON que carga la propia web (`graphql`, `api/v1`) y los `<script type="application/json">` del HTML. `extraer()` busca en ellas el perfil y las publicaciones (admite el formato GraphQL antiguo y el de la API v1), descarta duplicados y publicaciones de otras cuentas, y devuelve los mismos datos que la lectura con Meta, más la categoría. Descarga las imágenes de las `INSTAGRAM_IMAGENES` publicaciones más recientes (4 por defecto; la portada en vídeos), reducidas a 640 px y solo en memoria. Al entregar, Galena las mira por lotes de 2 (`describir_imagenes`, con el modelo gemma3, que admite imágenes) y la descripción se añade a la ficha; las imágenes no se guardan. Una lectura cada vez (cerrojo) y cada cuenta se reutiliza 30 minutos. Si Instagram redirige al inicio de sesión, la sesión se marca como caducada; si pide verificación (`/challenge`, `/checkpoint`), se detiene y avisa. Playwright y Pillow no son obligatorios: los instala `Conectar Instagram.bat` cuando se usa.
+Es el método que usa Galena (`ajustes.instagram.modo`; la pantalla ya no ofrece la API de Meta, cuyo código se conserva en `app/instagram.py` y solo se usa si `modo` vale `meta`). `app/instagram_web.py` abre Chromium con Playwright (`launch_persistent_context` sobre `instagram_sesion/`, sin ventana), entra en `https://www.instagram.com/<usuario>/` con la sesión que una persona inició a mano con `scripts/conectar_instagram.py`, y recoge las respuestas JSON que carga la propia web (`graphql`, `api/v1`) y los `<script type="application/json">` del HTML. `extraer()` busca en ellas el perfil y las publicaciones (admite el formato GraphQL antiguo y el de la API v1), descarta duplicados y publicaciones de otras cuentas, y devuelve los mismos datos que la lectura con Meta, más la categoría. Descarga las imágenes de las `INSTAGRAM_IMAGENES` publicaciones más recientes (4 por defecto; la portada en vídeos), reducidas a 640 px y solo en memoria. Al entregar, Galena las mira por lotes de 2 (`describir_imagenes`, con un modelo Gemma, que admite imágenes) y la descripción se añade a la ficha; las imágenes no se guardan. Una lectura cada vez (cerrojo) y cada cuenta se reutiliza 30 minutos. Si Instagram redirige al inicio de sesión, la sesión se marca como caducada; si pide verificación (`/challenge`, `/checkpoint`), se detiene y avisa. Playwright y Pillow no son obligatorios: los instala `Conectar Instagram.bat` cuando se usa.
 
 ## Rúbricas Sí/No, bloques y nota en Excel
 
@@ -100,6 +100,10 @@ Las actividades del centro se actualizan una sola vez en las bases de datos exis
 ## Actividad de comunidad: Galena hace de seguidores
 
 Tipo `comunidad`. El alumno pega el enlace de una de sus publicaciones (`POST /publicar`): Galena la lee con el navegador (`instagram_web.leer_publicacion`), mira su imagen y, con salida JSON (`ESQUEMA_COMENTARIOS`), escribe el comentario de un seguidor inventado con dudas sobre ella. El alumno responde como la farmacia (`POST /responder`) y Galena contesta como ese seguidor (`ESQUEMA_REACCION`): da las gracias si la respuesta le resuelve o insiste si no, y si recibe consejo de salud por redes repregunta por su caso, para que el alumno vea el error. Cada conversación termina cuando el seguidor queda satisfecho o tras 3 respuestas. Para entregar hay que haber respondido; Galena valora las respuestas con la rúbrica. Todo se guarda en la práctica (`mensajes`, entrada `hilo`) y la profesora ve la conversación completa.
+
+## Barra de progreso
+
+`terminar` y `publicar` son peticiones largas. Mientras duran, `app/progreso.py` apunta en memoria cómo van (leer la cuenta 0-25 %, mirar las imágenes 25-45 %, puntuar los criterios 45-95 % según terminan los grupos, preparar las mejoras hasta el 100 %) y la pantalla lo consulta con `GET /progreso` cada segundo. La barra solo avanza. Como los grupos de criterios se piden a la vez, con una IA muy rápida pueden terminar casi juntos y la barra da un salto.
 
 ## Razonamiento de Galena y actividades de mejora
 
@@ -139,6 +143,7 @@ Con SQLite, `app/copias.py` hace una copia en caliente (API de backup de SQLite,
 | POST | `/api/sesiones` | Alumnado | Empezar una práctica |
 | PUT | `/api/sesiones/{id}/entrega` | Alumnado | Guardar el borrador de la entrega |
 | POST | `/api/sesiones/{id}/terminar` | Alumnado | Terminar y obtener la valoración de la IA |
+| GET | `/api/sesiones/{id}/progreso` | Alumnado | Cómo va la evaluación en curso (`activo`, `porcentaje`, `texto`); la pantalla lo pregunta cada segundo para pintar la barra |
 | GET | `/api/sesiones[/{id}]` | Ambos | Ver prácticas |
 | GET | `/api/entregas?estado=&grupo_id=` | Profesorado | Listar entregas de sus grupos |
 | PUT | `/api/sesiones/{id}/nota` | Profesorado | Poner la nota final |

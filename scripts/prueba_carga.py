@@ -195,7 +195,7 @@ async def principal(args, password):
     lineas += ["", "CONCLUSIÓN: " + {
         "BIEN": "el servidor aguanta esta carga. Se puede usar con un grupo de este tamaño.",
         "ACEPTABLE": "se puede usar, pero el alumnado notará esperas. Valora usar un modelo más pequeño o un equipo con tarjeta gráfica.",
-        "INSUFICIENTE": "el servidor no aguanta esta carga. Prueba con menos alumnos a la vez (--alumnos), con el modelo gemma3:4b "
+        "INSUFICIENTE": "el servidor no aguanta esta carga. Prueba con menos alumnos a la vez (--alumnos), con un modelo más pequeño (gemma4:e4b) "
                         "(IA_MODELO_BASE en el archivo .env) o con un equipo con tarjeta gráfica.",
         "SIN DATOS": "la prueba no ha llegado a medir nada. Revisa los errores.",
     }[peor]]

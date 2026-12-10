@@ -135,6 +135,11 @@ details.rubrica-alumno ul{margin:.4rem 0 0;padding-left:1.2rem}
 .entrada .botones{display:flex;gap:.45rem;flex-wrap:wrap}
 .estado-linea{padding:.2rem 1.1rem .7rem;color:var(--muted);font-size:.9rem;min-height:1.2rem;background:var(--paper)}
 .estado-linea.error{color:var(--bad);font-weight:700}
+.progreso{padding:0 1.1rem 1rem;background:var(--paper)}
+.barra-progreso{height:.9rem;border-radius:999px;background:var(--line-soft);overflow:hidden;border:1px solid var(--line)}
+.barra-progreso i{display:block;height:100%;background:var(--green);border-radius:999px;transition:width .6s ease}
+.progreso-texto{margin:.35rem 0 0;font-size:.9rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.barra-progreso i{transition:none}}
 .pensando{color:var(--muted);font-style:italic}
 
 /* Galena aconseja: etiqueta ámbar, como un frasco de botica */
@@ -342,6 +347,6 @@ select.pendiente{border-color:var(--warn);background:var(--warn-soft)}
   <div id="avisoGlobal" role="status" aria-live="polite"></div>
   <main id="vista" tabindex="-1"></main>
 </div>
-<script src="app.js?v=galena-11"></script>
+<script src="app.js?v=galena-12"></script>
 </body>
 </html>

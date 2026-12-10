@@ -14,9 +14,9 @@ class Settings(BaseSettings):
     # Nombre con el que se crea la IA propia en este equipo.
     ia_nombre: str = "galena"
     # Modelo abierto sobre el que se construye. Puede ser uno descargable
-    # (gemma3:4b, gemma3:12b, gemma3:27b...) o uno entrenado por el centro
+    # (gemma4:e4b, gemma4:12b, gemma4:26b...) o uno entrenado por el centro
     # y cargado en el equipo (ver ENTRENAR_IA.md).
-    ia_modelo_base: str = "gemma3:12b"
+    ia_modelo_base: str = "gemma4:12b"
     ia_centro: str = "CIPFP Ausiàs March (València)"
 
     ollama_url: str = "http://localhost:11434"

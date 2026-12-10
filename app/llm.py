@@ -81,6 +81,7 @@ class IALocal:
             "model": modelo,
             "messages": mensajes,
             "stream": True,
+            "think": False,  # los modelos que razonan (Gemma 4) gastarían el límite de la respuesta pensando en voz alta
             "keep_alive": "30m",  # mantiene el modelo cargado entre mensajes
             "options": {"temperature": temperatura if temperatura is not None else (0.2 if formato else 0.7), "num_predict": max_tokens, "num_ctx": 8192},
         }
