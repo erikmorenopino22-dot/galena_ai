@@ -136,7 +136,12 @@ class IALocal:
                                                   formato=esquema, max_tokens=limite)
             datos = leer_valoracion(texto)
             if datos["criterios"]:
+                if len(datos["criterios"]) < n:
+                    print(f"[Galena] La IA «{self.modelo_eval}» devolvió {len(datos['criterios'])} de {n} criterios "
+                          f"(cortada: {_cortada}). Final de la respuesta: {texto[-200:]!r}", flush=True)
                 return datos
+            print(f"[Galena] La IA «{self.modelo_eval}» no devolvió ningún criterio válido (cortada: {_cortada}, "
+                  f"{len(texto)} caracteres). Principio de la respuesta: {texto[:400]!r}", flush=True)
         raise ErrorIA("La valoración no ha llegado completa. Pulsa otra vez en Entregar.")
 
     def describir_imagenes(self, imagenes: list[str], prompt: str) -> list[str]:
