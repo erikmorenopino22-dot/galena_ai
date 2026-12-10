@@ -209,7 +209,7 @@ def test_entrega_con_navegador_mira_las_imagenes(monkeypatch):
     g = c.post("/api/grupos", json={"nombre": "Navegador"}, headers=tp).json()
     ha = {"Authorization": "Bearer " + c.post("/api/alumno/entrar", json={"codigo": g["codigo"], "alias": "Leo", "pin": "3333"}).json()["token"]}
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ha).json()
-    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ha)
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/", "Mi público: 70 % mujeres de 25 a 44 años, de València. Alcancé 1.200 cuentas en 30 días. Miro «Ver estadísticas» bajo cada publicación."]}, headers=ha)
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ha).json()
     assert fin["estado"] == "entregada" and fin["cuenta"] is None  # el alumno no ve lo que ha leído Galena
     vista = c.get(f"/api/sesiones/{s['id']}", headers=tp).json()

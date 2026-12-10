@@ -338,7 +338,10 @@ function vistaChat() {
       el("h3", { class: "titulo-com" }, "Comentario de un seguidor"),
       el("p", { class: "nota-ia" }, "El seguidor es de Galena, pero responde de verdad a lo que le digas. Contéstale como lo haría la farmacia."),
       listaComentarios(s, true));
-  } else s.campos.forEach((c, i) => {
+  }
+  // Apartados de texto: todos en una entrega escrita; en la cuenta, el de las estadísticas (el primero es el enlace).
+  if (s.tipo === "entrega" || s.tipo === "cuenta") s.campos.forEach((c, i) => {
+    if (s.tipo === "cuenta" && i === 0) return;
     const id = "ap_" + i;
     const contador = el("span", { class: "contador", "aria-live": "off" });
     const ta = el("textarea", { id, maxlength: "3000", rows: c.texto.length > 200 ? "6" : "3", disabled: S.ocupado });

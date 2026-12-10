@@ -59,7 +59,7 @@ Pulsa **Soy profesor/a** y entra con tu **usuario** y tu contraseña (si tu cuen
 1. Filtra por grupo o por estado (*entregadas*, *revisadas*).
 2. En la columna **Puntuación** ves la nota de cada entrega sobre 10, con una barrita por bloque. Pone «Galena» mientras es su propuesta y «Nota final» cuando ya la has revisado.
 3. Pulsa **Revisar**: ves lo que leyó Galena de la cuenta (o la conversación con el seguidor) y su **propuesta** con el razonamiento de cada criterio.
-4. Marca **Sí o No** en cada criterio (vienen marcados como propone Galena; los de estadísticas te tocan a ti), escribe un comentario y guarda. El alumno verá **«Nota de tu profesora»**.
+4. Marca **Sí o No** en cada criterio (vienen marcados como propone Galena, también los de estadísticas, que valora a partir de lo que escribe el alumno; no puede comprobar que sea cierto, así que conviene echarles un vistazo), escribe un comentario y guarda. El alumno verá **«Nota de tu profesora»**.
 5. **Descargar Excel**: descarga las entregas del grupo y estado elegidos. Trae una hoja **Resumen** con la nota por bloques de cada alumno y una hoja por alumno con la rúbrica al estilo de la grilla: Sí/No en cada criterio, sus puntos y la nota. Si cambias un Sí/No en el Excel, la nota se recalcula sola.
 
 ---

@@ -31,6 +31,12 @@ def campos(s: Sesion) -> list[dict]:
     return []
 
 
+def estadisticas(s: Sesion) -> str:
+    """Lo que el alumno escribe de sus estadísticas de Instagram (segundo apartado de la actividad de cuenta)."""
+    cs = campos(s)
+    return cs[1]["texto"].strip() if len(cs) > 1 else ""
+
+
 def cuenta(s: Sesion) -> dict | None:
     """Lo último que Galena leyó de la cuenta de Instagram del alumno."""
     for m in reversed(s.mensajes):
@@ -102,7 +108,9 @@ def _para_galena(db: Session, s: Sesion, releer: bool) -> list[dict]:
     if releer or not previa or previa["datos"]["usuario"].lower() != usuario.lower():
         previa = _leer_cuenta(db, s, mirar_imagenes=releer, avanzar=releer)
     return [{"apartado": "Enlace de la cuenta", "texto": campos(s)[0]["texto"]},
-            {"apartado": f"Datos leídos de Instagram ({previa['datos']['leida'][:10]})", "texto": previa["ficha"]}]
+            {"apartado": f"Datos leídos de Instagram ({previa['datos']['leida'][:10]})", "texto": previa["ficha"]},
+            {"apartado": "Estadísticas que cuenta el alumno (no se ven desde fuera)",
+             "texto": estadisticas(s) or "(el alumno no ha escrito nada)"}]
 
 
 def propuesta(s: Sesion) -> dict | None:

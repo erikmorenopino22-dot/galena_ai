@@ -74,7 +74,7 @@ def test_enlaces_no_validos(malo):
 
 def test_sin_conexion_avisa(ent):
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ent["a"]).json()
-    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ent["a"])
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/", "Mi público: 70 % mujeres de 25 a 44 años, de València. Alcancé 1.200 cuentas en 30 días. Miro «Ver estadísticas» bajo cada publicación."]}, headers=ent["a"])
     r = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"])
     assert r.status_code == 400 and "no está conectada" in r.json()["detail"]
     assert c.get(f"/api/sesiones/{s['id']}", headers=ent["a"]).json()["estado"] == "en_curso"  # puede volver a intentarlo
@@ -95,26 +95,26 @@ def test_conexion_solo_profesorado_y_se_comprueba(ent):
 
 def test_actividad_de_cuenta_completa(ent):
     act = next(a for a in c.get("/api/casos", headers=ent["a"]).json() if a["id"] == "instagram-5-cuenta")
-    assert act["tipo"] == "cuenta" and act["apartados"] == ["Enlace de tu cuenta de Instagram"] and len(act["rubrica"]) == 25
+    assert act["tipo"] == "cuenta" and act["apartados"] == ["Enlace de tu cuenta de Instagram", "Tus estadísticas de Instagram"] and len(act["rubrica"]) == 25
     s = c.post("/api/sesiones", json={"caso_id": "instagram-5-cuenta"}, headers=ent["a"]).json()
     assert s["tipo"] == "cuenta" and s["cuenta"] is None
 
     # Solo hay que pegar el enlace y pulsar «Evaluar mi cuenta» (entregar)
-    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["instagram.com/personal_ana"]}, headers=ent["a"])
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["instagram.com/personal_ana", ""]}, headers=ent["a"])
     r = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"])
     assert r.status_code == 400 and "profesional" in r.json()["detail"]
 
-    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/"]}, headers=ent["a"])
+    c.put(f"/api/sesiones/{s['id']}/entrega", json={"textos": ["https://www.instagram.com/farmacia_lopez/", "Mi público: 70 % mujeres de 25 a 44 años, de València. Alcancé 1.200 cuentas en 30 días. Miro «Ver estadísticas» bajo cada publicación."]}, headers=ent["a"])
     antes = len(LLAMADAS)
     fin = c.post(f"/api/sesiones/{s['id']}/terminar", headers=ent["a"]).json()
     assert len(LLAMADAS) == antes + 1 and fin["estado"] == "entregada"
     crit = {x["id"]: x for x in fin["propuesta_ia"]["criterios"]}
-    assert len(crit) == 25 and all(crit[i]["nivel"] == "pendiente" for i in ("c20", "c21", "c22"))
+    assert len(crit) == 25 and all(crit[i]["nivel"] != "pendiente" for i in ("c20", "c21", "c22"))  # Galena valora los 4 bloques
     # El alumno ve su puntuación por bloques, pero no lo que ha leído Galena
     assert fin["cuenta"] is None
     nota = fin["nota"]
-    assert nota["maximo"] == 10 and nota["pendiente"] == 2.5 and len(nota["bloques"]) == 4
-    assert [b["pendientes"] for b in nota["bloques"]] == [0, 0, 3, 0]
+    assert nota["maximo"] == 10 and nota["pendiente"] == 0 and len(nota["bloques"]) == 4
+    assert [b["pendientes"] for b in nota["bloques"]] == [0, 0, 0, 0]  # la profesora no tiene que valorar nada
     # La profesora sí lo ve
     vista = c.get(f"/api/sesiones/{s['id']}", headers=ent["p"]).json()
     d = vista["cuenta"]["datos"]
@@ -146,3 +146,11 @@ def test_resumen_calculado():
     assert "últimos 30 días: 2" in r and "hace 6 días" in r and "Vídeos o reels: 1 de 3 (33 %). Carruseles: 1" in r
     assert "5.0 me gusta y 1.0 comentarios" in r and "3.0 % de los seguidores" in r
     assert "hashtags: 2 de 3" in r and "menciones (@): 1 de 3" in r
+
+
+def test_las_estadisticas_del_alumno_llegan_a_la_ia():
+    from app import prompts
+    texto = prompts.evaluacion("Cuenta", [{"id": "c20", "texto": "Conocer el perfil demográfico", "puntos": 1}],
+                               [{"apartado": "Estadísticas que cuenta el alumno (no se ven desde fuera)", "texto": "70 % mujeres, 25-44 años"}],
+                               "", "es", tipo="cuenta")
+    assert "70 % mujeres, 25-44 años" in texto and "SOLO con el apartado «Estadísticas que cuenta el alumno»" in texto

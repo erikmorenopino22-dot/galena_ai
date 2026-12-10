@@ -19,11 +19,12 @@ router = APIRouter(prefix="/api", tags=["actividades"])
 
 APARTADO_ENLACE = "Enlace de tu cuenta de Instagram"
 APARTADO_PUBLICACION = "Enlace de tu publicación de Instagram"
+APARTADO_ESTADISTICAS = "Tus estadísticas de Instagram"
 
 
 def apartados(c: Caso) -> list[str]:
     if c.tipo == "cuenta":
-        return [APARTADO_ENLACE]
+        return [APARTADO_ENLACE, APARTADO_ESTADISTICAS]
     if c.tipo == "comunidad":
         return [APARTADO_PUBLICACION]
     return [a.strip() for a in (c.saludo or "").splitlines() if a.strip()] or ["Tu trabajo"]

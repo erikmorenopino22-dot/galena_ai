@@ -4,7 +4,7 @@
     "tipo": "cuenta",
     "titulo": "Evaluación de tu cuenta de Instagram",
     "modulo": "Instagram de la farmacia",
-    "situacion": "Pega el enlace de la cuenta de Instagram de tu farmacia y pulsa «Evaluar mi cuenta». Galena la leerá de Instagram (el perfil, la foto de perfil y las últimas publicaciones), la puntuará con la rúbrica y te dirá qué puntos tienes que mejorar.\n\nLa cuenta tiene que ser pública. El bloque de estadísticas lo valora tu profesora, porque esos datos solo los ves tú.",
+    "situacion": "Pega el enlace de la cuenta de Instagram de tu farmacia y pulsa «Evaluar mi cuenta». Galena la leerá de Instagram (el perfil, la foto de perfil y las últimas publicaciones), la puntuará con la rúbrica y te dirá qué puntos tienes que mejorar.\n\nLa cuenta tiene que ser pública. Las estadísticas solo las ves tú en tu cuenta: ábrelas en Instagram (Panel profesional > Información) y cuenta en el segundo apartado cómo es tu público (edades, género, ciudades), a cuántas cuentas has llegado en los últimos 30 días y dónde miras las estadísticas de una publicación. Galena valora los 4 bloques; tu profesora solo revisa el resultado.",
     "saludo": "",
     "personaje": "Los datos se leen de Instagram: perfil (usuario, nombre, biografía, enlace, categoría, seguidores), foto de perfil y últimas 12 publicaciones (tipo, fecha, texto, me gusta y comentarios). Galena mira la foto de perfil y las imágenes de las publicaciones más recientes; de los vídeos solo ve la portada. Handle comprensible: relacionado con la farmacia y sin números ni símbolos innecesarios. Biografía: tiene que nombrar servicios concretos, no solo «farmacia». Dirección y teléfono: se cumplen si aparecen en la biografía (no se ven los botones de contacto). Categoría: de salud, farmacia o belleza. Foto de perfil profesional: logotipo de la farmacia, la fachada o el equipo con bata, nítida. Bloque 2: valóralo con las publicaciones sobre dermocosmética (cremas, solares, cuidado de la piel…); si no hay ninguna, esos criterios no se cumplen. Marca visible: se lee la marca y el nombre del producto en la imagen o en el texto. Mención: la cuenta oficial de la marca con @. Ortografía: cualquier falta hace que no se cumpla; cita la palabra. Hashtags de marca: por ejemplo #LaRochePosay. Imagen experta: aparece personal con bata o un entorno de farmacia. Vídeo: al menos la mitad de las publicaciones recientes son vídeos o reels. Bloque 4: estilo único = colores, plantillas o tono reconocibles y coherentes; recursos = usa varios formatos (reels, carruseles…) o hay historias destacadas; comunidad = los textos invitan a comentar o preguntar y las publicaciones reciben comentarios.",
     "rubricaVisible": true,
@@ -127,22 +127,19 @@
         "id": "c20",
         "texto": "Conocer el perfil demográfico de tus seguidores",
         "puntos": 0.8333,
-        "seccion": "3. Leer las estadísticas correctamente",
-        "manual": true
+        "seccion": "3. Leer las estadísticas correctamente"
       },
       {
         "id": "c21",
         "texto": "Conocer a cuántas cuentas has llegado recientemente",
         "puntos": 0.8333,
-        "seccion": "3. Leer las estadísticas correctamente",
-        "manual": true
+        "seccion": "3. Leer las estadísticas correctamente"
       },
       {
         "id": "c22",
         "texto": "Demostrar que sabes dónde mirar las estadísticas de las publicaciones",
         "puntos": 0.8333,
-        "seccion": "3. Leer las estadísticas correctamente",
-        "manual": true
+        "seccion": "3. Leer las estadísticas correctamente"
       },
       {
         "id": "c23",

@@ -57,7 +57,7 @@ def test_actividades_y_lo_que_ve_el_alumno(entorno):
     for r in cuenta["rubrica"]:
         bloques[r["seccion"]] = bloques.get(r["seccion"], 0) + r["puntos"]
     assert len(bloques) == 4 and all(abs(v - 2.5) < 0.01 for v in bloques.values())
-    assert [r["id"] for r in cuenta["rubrica"] if r["manual"]] == ["c20", "c21", "c22"]
+    assert not any(r["manual"] for r in cuenta["rubrica"])  # Galena valora los 4 bloques
     assert "indicaciones" not in cuenta  # las indicaciones para Galena son solo del profesorado
     completas = {a["id"]: a for a in c.get("/api/casos", headers=auth(entorno["profe"])).json()}
     assert "Handle comprensible" in completas["instagram-5-cuenta"]["indicaciones"]
