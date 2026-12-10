@@ -12,6 +12,26 @@ Galena abre Instagram en un navegador sin ventana, con la sesión de una cuenta 
 4. Cuando veas la página de inicio de Instagram, vuelve a la ventana negra y escribe el nombre de esa cuenta.
 5. Para comprobarlo, entra como alumno de prueba en una actividad de Instagram y evalúa una cuenta. Si la sesión se cierra, en **Grupos** aparecerá el aviso «La sesión de Instagram de Galena está cerrada».
 
+### En Ubuntu (o cualquier Linux con escritorio)
+
+1. Abre Galena al menos una vez con `./iniciar.sh`.
+2. En la carpeta de Galena, abre una terminal y escribe `./conectar_instagram.sh`. La primera vez descarga el navegador.
+3. Sigue los mismos pasos 3 y 4 de arriba: inicia sesión a mano en la ventana que se abre y escribe el nombre de la cuenta en la terminal.
+
+Si el navegador no se abre por faltar librerías del sistema, escribe `./conectar_instagram.sh --dependencias` (pide la contraseña de administrador) y vuelve a probar.
+
+Para borrar la sesión: `./conectar_instagram.sh --desconectar`.
+
+**Si el servidor no tiene pantalla** (por ejemplo, entras por SSH), no se puede iniciar sesión en él. Conecta Instagram en un ordenador con escritorio y lleva la sesión al servidor:
+
+```
+./conectar_instagram.sh --exportar instagram_sesion.json       (en el ordenador con escritorio)
+scp instagram_sesion.json usuario@IP-DEL-SERVIDOR:galena/
+./conectar_instagram.sh --importar instagram_sesion.json       (en el servidor, dentro de la carpeta galena)
+```
+
+Borra `instagram_sesion.json` cuando termines: tiene las cookies de la cuenta.
+
 **Si la sesión se cierra o caduca**, o Instagram pide verificar, el alumnado verá un aviso y en **Grupos > Instagram** aparecerá «La sesión de Instagram de Galena está cerrada». Vuelve a abrir `Conectar Instagram.bat`. Para borrar la sesión del ordenador: `.venv\Scripts\python -m scripts.conectar_instagram --desconectar`.
 
 **Tiempos:** cada lectura tarda unos 10 a 20 segundos. Al entregar, Galena mira 4 imágenes, de 2 en 2; en un ordenador sin tarjeta gráfica puede añadir uno o dos minutos a la valoración. Se cambia con `INSTAGRAM_IMAGENES` en el archivo `.env` (0 = no mirar imágenes).

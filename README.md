@@ -27,7 +27,7 @@ Iniciar Galena.bat / .command, iniciar.sh   Lanzadores de doble clic (Windows / 
 seed/casos.json      La actividad de evaluar la cuenta de Instagram, con su rúbrica
 app/instagram.py     Lectura de cuentas con la API oficial de Meta (Business Discovery)
 app/instagram_web.py Lectura de cuentas con navegador (Playwright) y la sesión de una cuenta del centro
-scripts/conectar_instagram.py  Inicia la sesión de Instagram del navegador (Conectar Instagram.bat)
+scripts/conectar_instagram.py  Inicia la sesión de Instagram del navegador (Conectar Instagram.bat o conectar_instagram.sh en Linux)
 CONECTAR_INSTAGRAM.md Guía para conectar Galena con Instagram
 scripts/preparar_ia.py            Prepara la IA propia sin abrir la aplicación (Docker)
 scripts/preparar_traslado.py      Copia la base de datos y la sesión de Instagram para llevarlas a un servidor
