@@ -1,11 +1,20 @@
 """Piezas de la valoración que comparten la entrega del alumno y el evaluador de la profesora."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from . import prompts
 from .config import get_settings
-from .llm import get_ia
+from .llm import ErrorIA, get_ia
 
 LOTE_IMAGENES = 2  # imágenes por llamada a la IA: con poca memoria, mejor de pocas en pocas
+
+
+def en_paralelo(funcion, trabajos: list) -> list:
+    """Hace los trabajos a la vez (la IA atiende varias peticiones juntas) y devuelve los resultados en orden."""
+    if len(trabajos) <= 1:
+        return [funcion(t) for t in trabajos]
+    with ThreadPoolExecutor(max_workers=max(1, min(get_settings().ia_paralelo, len(trabajos)))) as ex:
+        return list(ex.map(funcion, trabajos))
 
 
 def mirar_imagenes(datos: dict, imagenes: list[dict]) -> None:
@@ -13,11 +22,14 @@ def mirar_imagenes(datos: dict, imagenes: list[dict]) -> None:
     La descripción se guarda; las imágenes no. «publicacion» = -1 es la foto de perfil."""
     pubs = datos["publicaciones"]
     validas = [x for x in imagenes if x["publicacion"] < len(pubs)]
-    for i in range(0, len(validas), LOTE_IMAGENES):
-        lote = validas[i:i + LOTE_IMAGENES]
+    lotes = [validas[i:i + LOTE_IMAGENES] for i in range(0, len(validas), LOTE_IMAGENES)]
+
+    def describir(lote):
         que = [{"tipo": "foto de perfil de la cuenta", "texto": "(es la foto de perfil)"} if x["publicacion"] < 0
                else pubs[x["publicacion"]] for x in lote]
-        descripciones = get_ia().describir_imagenes([x["b64"] for x in lote], prompts.describir_imagenes(que))
+        return get_ia().describir_imagenes([x["b64"] for x in lote], prompts.describir_imagenes(que))
+
+    for lote, descripciones in zip(lotes, en_paralelo(describir, lotes)):
         for x, d in zip(lote, descripciones):
             if not d:
                 continue
@@ -25,6 +37,47 @@ def mirar_imagenes(datos: dict, imagenes: list[dict]) -> None:
                 datos["foto_perfil"] = d[:600]
             else:
                 pubs[x["publicacion"]]["imagen"] = d[:600]
+
+
+def evaluar(ia, rubrica: list[dict], construir_prompt) -> dict:
+    """Pide a la IA la valoración de los criterios que puede valorar ella (no los «manual»).
+
+    En lugar de una sola petición enorme con los 20 o 25 criterios, los reparte en lotes pequeños que
+    se hacen a la vez: cada respuesta es corta (no se corta a mitad ni agota la memoria de la IA) y el
+    tiempo total es el de un lote. Si algún criterio no llega, se vuelve a pedir solo ese."""
+    s = get_settings()
+    por_valorar = [r for r in rubrica if not r.get("manual")]
+    tam = max(1, s.ia_lote_eval)
+    lotes = [por_valorar[i:i + tam] for i in range(0, len(por_valorar), tam)]
+
+    def pedir(lote):
+        try:
+            return ia.evaluar(construir_prompt(lote))
+        except ErrorIA as e:
+            return e
+
+    criterios: dict[str, dict] = {}
+    fortalezas: list[str] = []
+    mejorar: list[str] = []
+    error: ErrorIA | None = None
+    for _ronda in range(2):  # la segunda solo pide lo que falta
+        for resp in en_paralelo(pedir, lotes):
+            if isinstance(resp, ErrorIA):
+                error = resp
+                continue
+            for c in resp.get("criterios", []):
+                if isinstance(c, dict) and c.get("id") not in criterios:
+                    criterios[c.get("id")] = c
+            for lista, clave in ((fortalezas, "fortalezas"), (mejorar, "mejorar")):
+                if str(resp.get(clave) or "").strip():
+                    lista.append(str(resp[clave]).strip())
+        faltan = [r for r in por_valorar if r["id"] not in criterios]
+        if not faltan:
+            break
+        lotes = [faltan[i:i + tam] for i in range(0, len(faltan), tam)]
+    else:
+        raise error or ErrorIA("La valoración no ha llegado completa. Pulsa otra vez en Entregar.")
+    return {"criterios": list(criterios.values()), "fortalezas": " ".join(fortalezas[:2]), "mejorar": " ".join(mejorar[:2])}
 
 
 def _cumple(c: dict, maximo: float) -> bool:

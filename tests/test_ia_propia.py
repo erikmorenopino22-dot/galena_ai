@@ -17,7 +17,7 @@ def ia_con(manejador):
 def test_usa_galena_y_quita_el_razonamiento():
     def h(req):
         cuerpo = json.loads(req.content)
-        assert cuerpo["model"] == "galena" and cuerpo["stream"] is False
+        assert cuerpo["model"] == "galena" and cuerpo["stream"] is True
         return httpx.Response(200, json={"message": {"content": '<think>{"no": 1}</think>{"texto": "Gracias", "resuelto": true}'}})
     assert ia_con(h).json("reacción", {"type": "object", "properties": {}}) == {"texto": "Gracias", "resuelto": True}
 

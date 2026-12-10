@@ -20,7 +20,14 @@ class Settings(BaseSettings):
     ia_centro: str = "CIPFP Ausiàs March (València)"
 
     ollama_url: str = "http://localhost:11434"
+    # Segundos máximos SIN recibir nada de la IA (el modelo puede tardar en cargarse o en empezar a escribir).
     ollama_timeout: int = 240
+    # Segundos máximos de una misma petición a la IA, aunque vaya escribiendo sin parar.
+    ollama_plazo: int = 600
+    # Cuántas peticiones a la IA se hacen a la vez al valorar (Ollama debe tener OLLAMA_NUM_PARALLEL igual o mayor).
+    ia_paralelo: int = 4
+    # Cuántos criterios de la rúbrica se valoran en cada petición a la IA.
+    ia_lote_eval: int = 8
     # Lectura de Instagram con navegador: cuántas publicaciones recientes mira Galena en imagen (0 = ninguna).
     instagram_imagenes: int = 4
 

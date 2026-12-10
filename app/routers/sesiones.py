@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import instagram, instagram_web, prompts
 from ..config import get_settings
-from ..valoracion import mirar_imagenes as describir_imagenes, resumen, valorar
+from ..valoracion import evaluar, mirar_imagenes as describir_imagenes, resumen, valorar
 from ..db import get_db
 from ..deps import Usuario, solo_alumno, solo_profe, usuario_actual
 from ..limites import consumir_mensaje_ia
@@ -369,8 +369,8 @@ def entregar(sesion_id: int, alumno: Alumno = Depends(solo_alumno), db: Session 
     motivo = propuesta(s)
     if motivo:  # actividad de mejora: Galena tiene en cuenta qué fallaba en la valoración anterior
         indicaciones = (indicaciones + "\n\n" + prompts.prompt_mejora(motivo["origen_titulo"], motivo["criterios"])).strip()
-    bruto = get_ia().evaluar(prompts.evaluacion(s.caso_titulo, s.rubrica, para, indicaciones, s.idioma,
-                                                tipo=s.caso.tipo or "entrega"))
+    bruto = evaluar(get_ia(), s.rubrica, lambda lote: prompts.evaluacion(
+        s.caso_titulo, lote, para, indicaciones, s.idioma, tipo=s.caso.tipo or "entrega"))
 
     s.propuesta_ia = valorar(s.rubrica, bruto)
     s.estado = "entregada"

@@ -120,6 +120,7 @@ Galena (la aplicación) y la IA no tienen que estar en el mismo equipo. Si hay o
    Environment="OLLAMA_KEEP_ALIVE=30m"
    ```
    Después: `sudo systemctl restart ollama`.
+   Galena pide varios lotes a la vez al valorar, así que `OLLAMA_NUM_PARALLEL` tiene que ser 4 o más.
 3. Abre el puerto 11434 solo para la red del centro, por ejemplo `sudo ufw allow from 192.168.1.0/24 to any port 11434` (cambia el rango por el de tu red).
 
 Ollama no pide contraseña: cualquiera que llegue a ese puerto puede usar la IA. Déjalo solo en la red privada y nunca lo expongas a internet.

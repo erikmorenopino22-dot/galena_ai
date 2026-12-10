@@ -1,3 +1,4 @@
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,12 +8,15 @@ from fastapi.staticfiles import StaticFiles
 
 from . import copias
 from .db import Base, engine, migrar_esquema
-from .llm import ErrorIA
+from .llm import ErrorIA, get_ia
 from .routers import auth, casos, grupos, inicio, instagram, sesiones
 
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
     copias.iniciar()
+    ia = get_ia()
+    if hasattr(ia, "calentar"):  # carga el modelo en la IA para que la primera valoración no espere
+        threading.Thread(target=ia.calentar, daemon=True).start()
     yield
 
 

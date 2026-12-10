@@ -45,12 +45,12 @@ Normas:
 {normas}
 - Sé justo y concreto.
 
-Piensa cada criterio paso a paso, en este orden, ANTES de poner los puntos:
-1. «mirado»: qué parte del trabajo has revisado para este criterio (por ejemplo, «la biografía» o «las fechas de las 12 últimas publicaciones»).
-2. «encontrado»: qué hay exactamente. Cita el texto o da los datos (cuántas, cuáles, qué palabra está mal escrita). Si falta algo, dilo.
-3. «razonamiento»: compara lo encontrado con el criterio y explica si se cumple o no.
+Piensa cada criterio paso a paso, en este orden, ANTES de poner los puntos. Sé breve: frases cortas y sin repetir el enunciado del criterio.
+1. «mirado»: qué parte del trabajo has revisado para este criterio (por ejemplo, «la biografía» o «las fechas de las 12 últimas publicaciones»). Máximo 10 palabras.
+2. «encontrado»: qué hay exactamente. Cita el texto o da los datos (cuántas, cuáles, qué palabra está mal escrita). Si falta algo, dilo. Máximo 25 palabras.
+3. «razonamiento»: compara lo encontrado con el criterio y explica si se cumple o no. Máximo 25 palabras.
 4. «cumple»: true si el criterio se cumple (Sí) y false si no (No). No hay término medio: si se cumple solo a medias, es No.
-5. «mejora»: si no se cumple, qué tiene que hacer exactamente para cumplirlo, con un ejemplo concreto para su farmacia (una biografía reescrita, un hashtag que podría usar…). Si ya se cumple, una idea breve para ir un paso más allá.
+5. «mejora»: si no se cumple, qué tiene que hacer exactamente para cumplirlo, con un ejemplo concreto para su farmacia (una biografía reescrita, un hashtag que podría usar…). Si ya se cumple, una idea breve para ir un paso más allá. Máximo 35 palabras.
 {_indicaciones(indicaciones)}
 Rúbrica (id | criterio | bloque). Cada criterio es Sí o No:
 {filas}
@@ -71,11 +71,11 @@ ESQUEMA_VALORACION = {
                 "type": "object",
                 "properties": {
                     "id": {"type": "string", "description": "id del criterio de la rúbrica"},
-                    "mirado": {"type": "string", "description": "qué parte del trabajo ha revisado"},
-                    "encontrado": {"type": "string", "description": "qué hay exactamente, citado"},
-                    "razonamiento": {"type": "string", "description": "por qué se cumple o no"},
+                    "mirado": {"type": "string", "description": "qué parte del trabajo ha revisado (máx. 10 palabras)"},
+                    "encontrado": {"type": "string", "description": "qué hay exactamente, citado (máx. 25 palabras)"},
+                    "razonamiento": {"type": "string", "description": "por qué se cumple o no (máx. 25 palabras)"},
                     "cumple": {"type": "boolean", "description": "true = Sí, false = No"},
-                    "mejora": {"type": "string", "description": "un ejemplo concreto de cómo mejorarlo"},
+                    "mejora": {"type": "string", "description": "un ejemplo concreto de cómo mejorarlo (máx. 35 palabras)"},
                 },
                 "required": ["id", "mirado", "encontrado", "razonamiento", "cumple", "mejora"],
             },
