@@ -51,7 +51,7 @@ uvicorn app.main:app --reload
 pytest
 ```
 
-**Servidor con Docker:** `./desplegar.sh` construye y arranca dos contenedores (`docker-compose.yml`): la aplicación con Chromium (imagen oficial de Playwright para Python) y Ollama. Los datos (SQLite, copias) y la sesión de Instagram quedan en las carpetas `datos/` e `instagram_sesion/` del servidor. «Preparar traslado al servidor.bat» (`scripts/preparar_traslado.py`) lleva la base de datos y la sesión de Instagram de un ordenador al servidor (`conectar_instagram --exportar/--importar`). Paso a paso en [DESPLIEGUE_DOCKER.md](DESPLIEGUE_DOCKER.md). Para exponerlo fuera de la red local hace falta ponerlo detrás de HTTPS.
+**Servidor con Docker:** `./desplegar.sh` construye y arranca dos contenedores (`docker-compose.yml`): la aplicación con Chromium (imagen oficial de Playwright para Python) y Ollama. Los datos (SQLite, copias) y la sesión de Instagram quedan en las carpetas `datos/` e `instagram_sesion/` del servidor. «Preparar traslado al servidor.bat» (`scripts/preparar_traslado.py`) lleva la base de datos y la sesión de Instagram de un ordenador al servidor (`conectar_instagram --exportar/--importar`). Paso a paso en [DESPLIEGUE_DOCKER.md](DESPLIEGUE_DOCKER.md). La IA puede ir en otro equipo con tarjeta gráfica: basta poner `OLLAMA_URL=http://IP:11434` en `.env` (el servicio `ollama` del compose solo arranca con el perfil `local`). Para exponerlo fuera de la red local hace falta ponerlo detrás de HTTPS.
 
 ## La IA propia
 

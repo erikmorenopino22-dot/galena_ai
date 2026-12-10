@@ -5,11 +5,16 @@
 #   datos/             base de datos (galena.db) y copias de seguridad
 #   instagram_sesion/  sesión del navegador con la cuenta de Instagram del centro
 #
-# Con tarjeta gráfica NVIDIA (y nvidia-container-toolkit instalado), quita los
-# comentarios de "deploy" en el servicio ollama.
+# IA en otro equipo (por ejemplo, uno con tarjeta gráfica potente): pon en .env
+#   OLLAMA_URL=http://IP-DEL-EQUIPO-DE-IA:11434
+# y no se arranca el contenedor de Ollama de aquí (ver DESPLIEGUE_DOCKER.md).
+#
+# Con tarjeta gráfica NVIDIA en este mismo servidor (y nvidia-container-toolkit instalado),
+# quita los comentarios de "deploy" en el servicio ollama.
 services:
   ollama:
     image: ollama/ollama
+    profiles: ["local"]      # solo se arranca si la IA va en este servidor (lo decide desplegar.sh)
     restart: unless-stopped
     environment:
       OLLAMA_NUM_PARALLEL: "4"
@@ -32,9 +37,7 @@ services:
     environment:
       DATABASE_URL: sqlite:////app/datos/galena.db
       COPIAS_CARPETA: /app/datos/copias
-      OLLAMA_URL: http://ollama:11434
-    depends_on:
-      - ollama
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
     ports:
       - "${PUERTO:-8000}:8000"
     shm_size: "1gb"          # memoria compartida para el navegador que lee Instagram

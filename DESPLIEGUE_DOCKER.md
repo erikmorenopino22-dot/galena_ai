@@ -94,12 +94,47 @@ Conviene llevar de vez en cuando la carpeta `datos/copias` a otro equipo.
 
 **Cambiar el puerto.** Edita `PUERTO=8000` en el archivo `.env` y ejecuta `docker compose up -d`.
 
-**Tarjeta gráfica NVIDIA.**
+**Tarjeta gráfica NVIDIA en este mismo servidor.**
 1. Instala `nvidia-container-toolkit` en el servidor.
 2. En `docker-compose.yml`, quita los `#` del bloque `deploy` del servicio `ollama`.
 3. Ejecuta `docker compose up -d`.
 
 Con tarjeta gráfica puedes usar un modelo mejor: pon `IA_MODELO_BASE=gemma3:12b` en `.env` y ejecuta `./desplegar.sh`.
+
+## La IA en otro equipo (con tarjeta gráfica)
+
+Galena (la aplicación) y la IA no tienen que estar en el mismo equipo. Si hay otro ordenador con una tarjeta gráfica potente, puedes ejecutar la IA allí y que Galena la use por la red: las valoraciones van mucho más rápido y el servidor de Galena no necesita tarjeta gráfica.
+
+**En el equipo de la IA (el de la tarjeta gráfica):**
+
+1. Instala Ollama (`curl -fsSL https://ollama.com/install.sh | sh`) y comprueba que usa la tarjeta: `nvidia-smi` responde, y con la IA trabajando `ollama ps` dice `100% GPU`.
+2. Haz que Ollama escuche en la red del centro, no solo en el propio equipo. En Ubuntu:
+   ```
+   sudo systemctl edit ollama
+   ```
+   Escribe esto y guarda:
+   ```
+   [Service]
+   Environment="OLLAMA_HOST=0.0.0.0"
+   Environment="OLLAMA_NUM_PARALLEL=4"
+   Environment="OLLAMA_KEEP_ALIVE=30m"
+   ```
+   Después: `sudo systemctl restart ollama`.
+3. Abre el puerto 11434 solo para la red del centro, por ejemplo `sudo ufw allow from 192.168.1.0/24 to any port 11434` (cambia el rango por el de tu red).
+
+Ollama no pide contraseña: cualquiera que llegue a ese puerto puede usar la IA. Déjalo solo en la red privada y nunca lo expongas a internet.
+
+**En el servidor de Galena:** antes de `./desplegar.sh`, edita `.env` y añade la dirección del equipo de la IA:
+
+```
+OLLAMA_URL=http://IP-DEL-EQUIPO-DE-IA:11434
+```
+
+`desplegar.sh` comprueba que llega a esa IA, no arranca un Ollama propio y crea la IA «galena» en el otro equipo. La primera vez, ese equipo necesita internet para descargar el modelo.
+
+**Sin Docker (`./iniciar.sh`):** es lo mismo, pon `OLLAMA_URL` en el archivo `.env`.
+
+Con la IA en una tarjeta gráfica, la valoración de una cuenta pasa de minutos a unos segundos. La lectura de Instagram con el navegador (unos 20 a 40 segundos) y las pausas entre una cosa y otra no dependen de la tarjeta, así que la respuesta no es instantánea.
 
 ## Sesión de Instagram
 

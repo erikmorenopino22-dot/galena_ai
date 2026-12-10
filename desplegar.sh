@@ -32,6 +32,23 @@ if [ -f traslado/galena.db ]; then
 fi
 
 # 3. Construir y arrancar
+# ¿La IA está en este servidor o en otro equipo (OLLAMA_URL en .env)?
+# COMPOSE_PROFILES=local en .env hace que "docker compose up -d" arranque también el contenedor de Ollama.
+sed -i '/^COMPOSE_PROFILES=/d' .env
+ia_url=$(grep '^OLLAMA_URL=' .env | cut -d= -f2-)
+case "$ia_url" in
+  ""|*localhost*|*127.0.0.1*|*://ollama:*)
+    sed -i '/^OLLAMA_URL=/d' .env
+    echo "COMPOSE_PROFILES=local" >> .env ;;
+  *)
+    echo "La IA se ejecuta en otro equipo: $ia_url"
+    if ! curl -fsS --max-time 8 "$ia_url/api/tags" >/dev/null 2>&1; then
+      echo "No llego a Ollama en $ia_url. Comprueba que ese equipo está encendido, que Ollama escucha en"
+      echo "todas las interfaces (OLLAMA_HOST=0.0.0.0) y que el cortafuegos deja el puerto 11434."
+      exit 1
+    fi ;;
+esac
+
 docker compose up -d --build
 
 # 4. IA propia (la primera vez descarga el modelo base: varios GB)
